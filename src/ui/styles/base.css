@@ -1,0 +1,17 @@
+/* src/ui/styles/base.css — base page reset, fonts and layout shell. [P1-01] */
+* {
+  box-sizing: border-box;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+body {
+  background: #1e1e1e;
+  color: #e6e6e6;
+  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+}
+#app {
+  padding: 16px;
+}

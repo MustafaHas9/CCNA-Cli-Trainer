@@ -1,0 +1,99 @@
+// src/app/actions.js — the few mutations app/main.js's composition root can trigger. [P1-14, P1-15]
+// App actions (ARCHITECTURE §5.2): distinct from command handlers, which mutate ctx.config instead.
+CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'store/backup'], function (runningConfig, configLoader, backup) {
+  'use strict';
+
+  // Applies state.settings onto a freshly created session (its own settings object is separate
+  // from app/state's, since a session has no persistence of its own).
+  function applySettings(state, session) {
+    Object.keys(state.settings).forEach(function (key) {
+      var sessionKey = key === 'terminalLength' ? 'length' : key;
+      session.setSetting(sessionKey, state.settings[key]);
+    });
+  }
+
+  function specsList(registry) {
+    return Object.keys(registry.specsById).map(function (id) { return registry.specsById[id]; });
+  }
+
+  // ---- LabSave: config is stored as IOS text, never as the tree ----
+  function captureLab(lab, registry) {
+    var specs = specsList(registry);
+    return {
+      presetId: lab.presetId,
+      devices: Object.keys(lab.devices).map(function (id) {
+        var d = lab.devices[id];
+        return {
+          id: d.id, role: d.role, model: d.model,
+          runningText: runningConfig.renderBody(d.profile, d.running, specs).join('\n'),
+          startupText: d.startupText, flash: {}
+        };
+      }),
+      links: lab.links.map(function (l) { return { id: l.id, a: l.a, b: l.b }; }),
+      layout: lab.layout,
+      nextIds: lab.nextIds
+    };
+  }
+
+  // Replays saved text onto the freshly built devices. A save for another preset is ignored.
+  function restoreLab(lab, save, registry) {
+    if (!save || save.presetId !== lab.presetId || !Array.isArray(save.devices)) return false;
+    save.devices.forEach(function (saved) {
+      var d = lab.devices[saved.id];
+      if (!d || typeof saved.runningText !== 'string') return;
+      d.startupText = typeof saved.startupText === 'string' ? saved.startupText : null;
+      configLoader.replay(d, saved.runningText, registry, { baseline: 'factory' });
+    });
+    return true;
+  }
+
+  // Calls onChange after anything that alters the saved lab (config commands, NVRAM commands, reload).
+  function watchLab(controller, onChange) {
+    ['saveStartup', 'eraseStartup', 'reload', 'mergeStartupIntoRunning'].forEach(function (name) {
+      var original = controller.lab[name];
+      controller.lab[name] = function () {
+        var result = original.apply(controller.lab, arguments);
+        onChange();
+        return result;
+      };
+    });
+    var originalChanged = controller.hooks.configChanged;
+    controller.hooks.configChanged = function () {
+      originalChanged.apply(null, arguments);
+      onChange();
+    };
+  }
+
+  // ---- backup glue ----
+  function prepareExport(persist, appVersion, now) {
+    var file = backup.exportObject(persist.snapshot(), { appVersion: appVersion, installId: persist.installId(), now: now });
+    return { filename: backup.filename(now), url: backup.dataUrl(file), text: JSON.stringify(file, null, 2) };
+  }
+
+  // The previewed backup is held here between "Preview" and "Apply".
+  function importSession(persist, onApplied) {
+    var pending = null;
+    return {
+      preview: function (text) {
+        var r = backup.importObject(text);
+        pending = r.ok ? r.backup : null;
+        return r;
+      },
+      apply: function (mode, alsoLabs) {
+        if (!pending) return { ok: false, message: 'Nothing to import — preview a backup first.' };
+        persist.savePreImport();
+        var snap = mode === 'replace' ? backup.replace(pending) : backup.merge(persist.snapshot(), pending, { alsoLabs: alsoLabs });
+        persist.restoreSnapshot(snap);
+        persist.flush();
+        pending = null;
+        onApplied();
+        return { ok: true, message: 'Imported. Reloading to load the restored data…' };
+      }
+    };
+  }
+
+  return {
+    applySettings: applySettings, captureLab: captureLab, restoreLab: restoreLab, watchLab: watchLab,
+    prepareExport: prepareExport, importSession: importSession
+  };
+});

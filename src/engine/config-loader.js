@@ -1,0 +1,100 @@
+// src/engine/config-loader.js — replays IOS config text through the command tree onto a device. [P1-10]
+// Used for page load, reload, "copy startup-config running-config", lab presets and challenge setups
+// (ARCHITECTURE §6.15). Silent: no echo, no syslog, no history, no command log — a config command's
+// handler never needs those during replay since it only mutates ctx.config / ctx.device.runtime.
+CT.define('engine/config-loader', ['engine/tokenizer', 'engine/matcher', 'engine/errors', 'engine/context', 'model/config'], function (tokenizer, matcher, errors, context, modelConfig) {
+  'use strict';
+
+  function acceptEntryFor(node) {
+    for (var i = 0; i < node.accepts.length; i++) if (!node.accepts[i].stub) return node.accepts[i];
+    return node.accepts[0];
+  }
+
+  function messageFor(result, raw) {
+    if (result.type === 'ambiguous') return errors.ambiguousCommand(raw);
+    if (result.type === 'incomplete') return errors.incompleteCommand();
+    return errors.invalidInput();
+  }
+
+  function applyBaseline(device, baseline) {
+    if (!baseline) return;
+    device.running = modelConfig.createDefaultTree(device.profile);
+    if (baseline === 'all-up') {
+      Object.keys(device.running.interfaces).forEach(function (name) {
+        var typeDef = modelConfig.typeDefForName(name, device.profile);
+        if (typeDef && !typeDef.virtual) device.running.interfaces[name].shutdown = false;
+      });
+    }
+  }
+
+  // replay(device, text, registry, opts): registry = { roots, modes, paramTypes, specsById }.
+  // opts.baseline: 'factory' resets the running tree first; 'all-up' resets it and unshuts every
+  // physical interface (ARCHITECTURE §5.4's replay baseline rule); omitted merges onto the tree as-is.
+  function replay(device, text, registry, opts) {
+    applyBaseline(device, opts && opts.baseline);
+
+    var baseEnv = { roots: registry.roots, modes: registry.modes, paramTypes: registry.paramTypes, deviceKind: device.profile.kind, profile: device.profile };
+    var modeStack = [];
+    function currentModeId() { return modeStack.length ? modeStack[modeStack.length - 1].modeId : 'global-config'; }
+    function currentModeContext() { return modeStack.length ? modeStack[modeStack.length - 1].context : null; }
+
+    var errorList = [];
+    var rawLines = text.split('\n');
+
+    rawLines.forEach(function (line, idx) {
+      var trimmed = line.replace(/^[ \t]+/, '');
+      if (trimmed === '' || trimmed.charAt(0) === '!') return;
+
+      var tok = tokenizer.tokenize(trimmed);
+      if (tok.comment || tok.tokens.length === 0) return;
+
+      var modeId = currentModeId();
+      var env = { roots: baseEnv.roots, modes: baseEnv.modes, paramTypes: baseEnv.paramTypes, deviceKind: baseEnv.deviceKind, profile: baseEnv.profile, rawLine: trimmed };
+      var resolved = matcher.resolve(tok.tokens, modeId, env);
+      var r = resolved.result;
+
+      if (r.type === 'unknown-host' || r.type !== 'ok') {
+        errorList.push({ lineNo: idx + 1, text: trimmed, message: messageFor(r, trimmed) });
+        return;
+      }
+
+      if (resolved.fallback) {
+        while (modeStack.length && modeStack[modeStack.length - 1].modeId !== resolved.modeId) modeStack.pop();
+      }
+
+      var accept = acceptEntryFor(r.node);
+      if (accept.stub) return; // nothing to apply
+
+      var spec = registry.specsById[accept.specId];
+      if (!spec || !spec.run) return;
+
+      var ctx = context.build({
+        args: r.args,
+        negated: accept.negated,
+        raw: trimmed,
+        modeId: resolved.modeId,
+        modeContext: currentModeContext(),
+        device: device,
+        session: { isInConfig: function () { return true; } },
+        clock: null,
+        out: { print: function () {}, lines: function () {} },
+        lab: null,
+        enterMode: function (id, modeContext) { modeStack.push({ modeId: id, context: modeContext || null }); },
+        exitMode: function () { if (modeStack.length) modeStack.pop(); },
+        endConfig: function () { modeStack = []; },
+        configChanged: function () {},
+        log: function () {}
+      });
+
+      try {
+        spec.run(ctx);
+      } catch (e) {
+        errorList.push({ lineNo: idx + 1, text: trimmed, message: '% Trainer: internal error (' + (e.message || e) + ')' });
+      }
+    });
+
+    return { errors: errorList };
+  }
+
+  return { replay: replay };
+});

@@ -1,0 +1,34 @@
+/* src/ui/styles/terminal.css — the dark terminal screen and its hidden input sink. [P1-14] */
+.ct-screen {
+  height: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: #1e1e1e;
+  color: #e6e6e6;
+  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.ct-cursor {
+  background: #e6e6e6;
+  color: #1e1e1e;
+  animation: ct-blink 1s step-end infinite;
+}
+@keyframes ct-blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0.3; }
+}
+/* Off-screen but focusable/typeable — input goes here, not the <pre> (this task's "Do"). */
+.ct-input-sink {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  resize: none;
+}

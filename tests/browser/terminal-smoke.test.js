@@ -1,0 +1,92 @@
+// tests/browser/terminal-smoke.test.js — mounts the real sandbox and types through it (P1-14). [P1-14]
+CT.define('tests/browser/terminal-smoke.test', ['app/main'], function (main) {
+  'use strict';
+
+  function type(sink, text) {
+    text.split('').forEach(function (ch) {
+      sink.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }));
+    });
+  }
+
+  function pressEnter(sink) {
+    sink.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  }
+
+  return {
+    suite: 'terminal-smoke',
+    env: 'browser',
+    cases: [
+      { name: 'mounting the sandbox and typing "enable" + Enter reaches "Router#"', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        try {
+          main.start(root);
+          var sink = root.querySelector('.ct-input-sink');
+          t.ok(sink, 'the hidden input sink is mounted');
+
+          // First attach on a page load shows "Press RETURN to get started!" (IOS-BEHAVIOR §1);
+          // a bare Enter wakes the console before any input is accepted.
+          pressEnter(sink);
+          type(sink, 'enable');
+          pressEnter(sink);
+
+          t.ok(root.textContent.indexOf('Router#') !== -1, 'the screen text contains "Router#" after enable');
+        } finally {
+          document.body.removeChild(root);
+        }
+      } },
+      { name: 'Ctrl-C with no selection aborts the line and shows a fresh prompt', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        try {
+          main.start(root);
+          var sink = root.querySelector('.ct-input-sink');
+          pressEnter(sink);
+          type(sink, 'enable');
+          sink.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
+
+          var text = root.textContent;
+          t.ok(text.indexOf('enable^C') !== -1, 'the aborted line is echoed with ^C');
+          t.ok(/Router>\s*$/.test(text), 'a fresh "Router>" prompt follows');
+        } finally {
+          document.body.removeChild(root);
+        }
+      } },
+      { name: 'copying a page selection puts that text on the clipboard, not the empty sink', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        try {
+          main.start(root);
+          var screen = root.querySelector('.ct-screen');
+          var range = document.createRange();
+          range.selectNodeContents(screen);
+          window.getSelection().removeAllRanges();
+          window.getSelection().addRange(range);
+
+          var sink = root.querySelector('.ct-input-sink');
+          var dt = new DataTransfer();
+          var evt = new ClipboardEvent('copy', { clipboardData: dt, bubbles: true, cancelable: true });
+          sink.dispatchEvent(evt);
+
+          t.ok(evt.defaultPrevented, 'the sink\'s own (empty) copy is suppressed');
+          t.equal(dt.getData('text/plain'), String(window.getSelection()), 'the clipboard gets the page selection');
+        } finally {
+          window.getSelection().removeAllRanges();
+          document.body.removeChild(root);
+        }
+      } },
+      { name: 'a beforeunload guard is armed when confirmBeforeClose is on', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        try {
+          main.start(root);
+          var evt = new Event('beforeunload', { cancelable: true });
+          window.dispatchEvent(evt);
+          t.ok(evt.defaultPrevented, 'closing is guarded by default');
+        } finally {
+          document.body.removeChild(root);
+        }
+      } }
+    ]
+  };
+});

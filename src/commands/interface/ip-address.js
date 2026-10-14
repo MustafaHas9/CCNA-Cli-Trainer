@@ -1,0 +1,65 @@
+// src/commands/interface/ip-address.js — "ip address A.B.C.D A.B.C.D [secondary]": set the primary
+// IPv4 address on the selected interface(s). [P1-12]
+CT.define('commands/interface/ip-address', ['util/ip'], function (ip) {
+  'use strict';
+
+  function overlapWith(ctx, names, network) {
+    var found = null;
+    Object.keys(ctx.config.interfaces).forEach(function (otherName) {
+      if (names.indexOf(otherName) !== -1 || found) return;
+      var other = ctx.config.interfaces[otherName];
+      if (other.ip && ip.network(other.ip.address, other.ip.mask) === network) found = otherName;
+    });
+    return found;
+  }
+
+  return {
+    id: 'if.ip-address',
+    modes: ['config-if'],
+    syntax: 'ip address <ipv4:ip> <ipv4:mask> [secondary]',
+    help: {
+      ip: 'Interface Internet Protocol config commands',
+      address: 'Set the IP address of an interface',
+      '<ipv4:ip>': 'IP address',
+      '<ipv4:mask>': 'IP subnet mask',
+      secondary: 'Make this IP address a secondary address'
+    },
+    no: { syntax: 'ip address [<ipv4:ip> <ipv4:mask>]' },
+    render: {
+      section: 'interface',
+      order: 40,
+      lines: function (ifc) { return ifc.ip ? [' ip address ' + ifc.ip.address + ' ' + ifc.ip.mask] : [' no ip address']; }
+    },
+    examples: ['interface GigabitEthernet0/0\n ip address 192.168.1.1 255.255.255.0'],
+    run: function (ctx) {
+      var names = ctx.modeContext.interfaces;
+      if (ctx.negated) {
+        names.forEach(function (name) { ctx.config.interfaces[name].ip = null; });
+        ctx.configChanged('config');
+        return;
+      }
+
+      var address = ctx.args.ip;
+      var mask = ctx.args.mask;
+
+      if (!ip.isValidMask(mask)) {
+        ctx.out.print('Bad mask ' + ip.maskHex(mask) + ' for address ' + address);
+        return;
+      }
+      if (ip.classifyHost(address, mask) !== 'host') {
+        ctx.out.print('Bad mask /' + ip.maskToPrefix(mask) + ' for address ' + address);
+        return;
+      }
+      var overlap = overlapWith(ctx, names, ip.network(address, mask));
+      if (overlap) {
+        ctx.out.print('% ' + ip.network(address, mask) + ' overlaps with ' + overlap);
+        return;
+      }
+
+      names.forEach(function (name) {
+        ctx.config.interfaces[name].ip = { address: address, mask: mask, method: 'manual' };
+      });
+      ctx.configChanged('config');
+    }
+  };
+});

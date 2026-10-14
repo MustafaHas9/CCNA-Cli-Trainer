@@ -1,0 +1,66 @@
+# CCNA CLI Trainer
+
+An offline, single-file practice tool for Cisco IOS CLI recall, inspired by Jeremy's IT Lab *Free CCNA 200-301*
+course. The build is one `.html` file you open in Microsoft Edge: no install, no internet, no network requests.
+
+## Status
+
+Early development (version 0.1.0-dev). What works today:
+
+- A Packet Tracer–style CLI on a single Cisco 2911 router: `?` help, Tab completion, abbreviations, error carets,
+  `--More--` paging, console messages, running vs startup config, `copy`/`write`/`erase`/`reload`, interfaces,
+  `enable secret`, line passwords, `show` commands.
+- Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
+
+Not built yet: the Catalyst 2960 switch, the two-device topology, link/CDP/ping state, and the challenge mode with
+hints and spaced-repetition review.
+
+This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or
+protocols. Output follows Packet Tracer / IOS 15.x as closely as practical, but is not guaranteed identical.
+
+## Get it running
+
+You need [Node.js](https://nodejs.org/) (no packages to install) only to **build**. The result has no dependencies.
+
+```
+git clone <this repository>
+cd <folder>
+node tools/build.js          # writes dist/ccna-cli-trainer.html
+```
+
+Then open `dist/ccna-cli-trainer.html` in Edge. Press Enter at "Press RETURN to get started!".
+
+Other commands:
+
+```
+node tools/test.js           # unit and transcript tests
+node tools/check.js          # static checks (layering, headers, forbidden APIs)
+node tools/browser-test.js   # the same tests in headless Edge
+```
+
+See [docs/BUILD.md](docs/BUILD.md) for how the single file is assembled.
+
+## Saving your work
+
+Progress is stored in Edge on **that** computer. Edge keeps one shared storage area for all local `file://` pages
+per browser profile: renaming or moving the file on the same PC keeps your data, but a different PC, a different
+Edge profile, InPrivate windows or a "clear data on exit" policy will not. Use **Backup → Download** to keep a
+portable copy, and **Backup → Import (Merge)** to combine data from two machines.
+
+## Keys that differ from a real terminal
+
+Edge does not let pages use Ctrl+W, Ctrl+T or Ctrl+N. Use **Ctrl+Backspace** to delete a word. Ctrl+C copies when
+text is selected; otherwise it aborts the line like IOS. Ctrl+Shift+6 breaks a running command. The full list is
+under the terminal's **Keys** button.
+
+## Source layout
+
+```
+src/boot/      module loader and start-up        src/engine/    parser, help, completion, session, paging
+src/model/     devices and config tree           src/commands/  one file per IOS command
+src/sim/       derived-state rules               src/store/     saving, migrations, backup
+src/ui/        terminal and dialogs              src/app/       composition root
+tests/         unit, transcript and browser tests    tools/     build, test and check scripts
+```
+
+Comments such as `IOS-BEHAVIOR §11.2` refer to private reference notes that are not part of this repository.

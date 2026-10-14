@@ -1,0 +1,135 @@
+// src/engine/matcher.js — resolves tokens against a mode's (and its fallback chain's) command tree. [P1-06]
+CT.define('engine/matcher', [], function () {
+  'use strict';
+
+  function visibleChildren(node, mctx) {
+    var kind = mctx && mctx.deviceKind;
+    return node.children.filter(function (c) {
+      if (!c.scope) return true;
+      if (c.scope.deviceKinds && kind && c.scope.deviceKinds.indexOf(kind) === -1) return false;
+      return true;
+    });
+  }
+
+  // Advance through a tree for as many of the given tokens as match. Returns:
+  //  { status:'complete', node, consumed, args, viaDo }   -- every token consumed, no error
+  //  { status:'ambiguous'|'invalid', column, node, consumed }  -- stopped partway, at this token's column
+  // This is the shared primitive used by walkTree (full command resolution) and by
+  // engine/help and engine/complete (which only need "the node reached so far").
+  function advanceTokens(root, tokens, mctx) {
+    var node = root;
+    var i = 0;
+    var args = {};
+    var viaDo = false;
+
+    while (i < tokens.length) {
+      var tok = tokens[i];
+      var visible = visibleChildren(node, mctx);
+      var lower = tok.text.toLowerCase();
+
+      var kwCandidates = visible.filter(function (c) { return c.kind === 'keyword' && c.text.toLowerCase().indexOf(lower) === 0; });
+      var exact = kwCandidates.filter(function (c) { return c.text.toLowerCase() === lower; });
+      if (exact.length === 1) kwCandidates = exact;
+
+      if (kwCandidates.length === 1) {
+        var chosen = kwCandidates[0];
+        if (chosen.groupBinding) args[chosen.groupBinding] = chosen.text;
+        if (chosen.viaDo) viaDo = true;
+        node = chosen;
+        i++;
+        continue;
+      }
+      if (kwCandidates.length > 1) {
+        return { status: 'ambiguous', column: tok.start, node: node, consumed: i };
+      }
+
+      var paramCandidates = visible.filter(function (c) { return c.kind === 'param'; });
+      var matched = null;
+      for (var p = 0; p < paramCandidates.length; p++) {
+        var pnode = paramCandidates[p];
+        var ptype = mctx.paramTypes[pnode.type];
+        if (!ptype) continue;
+        var res = ptype.match(tokens, i, pnode.arg, mctx);
+        if (res.ok) { matched = { pnode: pnode, res: res }; break; }
+      }
+      if (matched) {
+        args[matched.pnode.name] = matched.res.value;
+        node = matched.pnode;
+        i += matched.res.consumed;
+        continue;
+      }
+
+      return { status: 'invalid', column: tok.start, node: node, consumed: i };
+    }
+
+    return { status: 'complete', node: node, consumed: i, args: args, viaDo: viaDo };
+  }
+
+  // Walk one mode's tree for the given tokens. Returns one of:
+  //  { type:'ok', node, args, viaDo }
+  //  { type:'ambiguous', column }
+  //  { type:'incomplete', column }
+  //  { type:'invalid', column }
+  function walkTree(root, tokens, mctx) {
+    var adv = advanceTokens(root, tokens, mctx);
+    if (adv.status === 'ambiguous' || adv.status === 'invalid') {
+      return { type: adv.status, column: adv.column };
+    }
+    if (adv.node.accepts && adv.node.accepts.length > 0) {
+      return { type: 'ok', node: adv.node, args: adv.args, viaDo: adv.viaDo };
+    }
+    var lastTok = tokens[tokens.length - 1];
+    var endColumn = lastTok ? lastTok.start + lastTok.text.length : 0;
+    return { type: 'incomplete', column: endColumn };
+  }
+
+  function modeChain(modeId, modes) {
+    var chain = [modeId];
+    var seen = {};
+    seen[modeId] = true;
+    var cur = modes[modeId];
+    while (cur && cur.fallbackTo && !seen[cur.fallbackTo]) {
+      chain.push(cur.fallbackTo);
+      seen[cur.fallbackTo] = true;
+      cur = modes[cur.fallbackTo];
+    }
+    return chain;
+  }
+
+  function rank(type) {
+    if (type === 'ok') return 3;
+    if (type === 'ambiguous' || type === 'incomplete') return 2;
+    return 1;
+  }
+
+  // resolve(tokens, currentModeId, { roots, modes, paramTypes, deviceKind, profile, rawLine })
+  function resolve(tokens, currentModeId, env) {
+    var chain = modeChain(currentModeId, env.modes);
+    var results = chain.map(function (modeId) {
+      var root = env.roots[modeId];
+      var result = walkTree(root, tokens, env);
+      return { modeId: modeId, result: result };
+    });
+
+    var champion = results[0];
+    for (var i = 1; i < results.length; i++) {
+      var r = results[i];
+      var rr = rank(r.result.type);
+      var cr = rank(champion.result.type);
+      if (rr > cr) { champion = r; continue; }
+      if (rr === cr && rr === 1 && (r.result.column || 0) > (champion.result.column || 0)) {
+        champion = r;
+      }
+    }
+
+    var out = { modeId: champion.modeId, result: champion.result, fallback: champion.modeId !== currentModeId };
+
+    if (champion.result.type === 'invalid' && tokens.length === 1 && env.modes[currentModeId] && env.modes[currentModeId].level === 'exec') {
+      out.result = { type: 'unknown-host', host: tokens[0].text };
+    }
+
+    return out;
+  }
+
+  return { resolve: resolve, walkTree: walkTree, advanceTokens: advanceTokens, modeChain: modeChain, visibleChildren: visibleChildren };
+});
