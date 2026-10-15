@@ -12,5 +12,12 @@ CT.define('sim/syslog', [], function () {
     return '%LINEPROTO-5-UPDOWN: Line protocol on Interface ' + ifcName + ', changed state to ' + state;
   }
 
-  return { linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto };
+  // localHalf / peerHalf: whether that end runs half duplex (IOS-BEHAVIOR §11.1).
+  function duplexMismatch(localPort, localHalf, peerHost, peerPort, peerHalf) {
+    function word(half) { return half ? 'half duplex' : 'not half duplex'; }
+    return '%CDP-4-DUPLEX_MISMATCH: duplex mismatch discovered on ' + localPort + ' (' + word(localHalf) + '), with ' +
+      peerHost + ' ' + peerPort + ' (' + (peerHalf ? 'half duplex' : 'full duplex') + ').';
+  }
+
+  return { linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
 });

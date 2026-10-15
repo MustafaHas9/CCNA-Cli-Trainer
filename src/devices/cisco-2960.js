@@ -13,7 +13,7 @@ CT.define('devices/cisco-2960', [], function () {
     baseMacColon: '00:60:5C:2B:8D:00',
     serial: 'FOC1010X104',
 
-    cdp: { platform: 'WS-C2960-24TT-L', capability: 'S I', platformDetail: 'cisco WS-C2960-24TT-L' },
+    cdp: { platform: '2960', capability: 'S', platformDetail: 'cisco 2960' },
 
     interfaceTypes: [
       {
@@ -63,6 +63,7 @@ CT.define('devices/cisco-2960', [], function () {
       '{{service}}',
       '!',
       '{{hostname}}',
+      '{{cdp}}',
       '!',
       '{{enable}}',
       '!', '!', '!',

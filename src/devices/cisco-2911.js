@@ -54,6 +54,7 @@ CT.define('devices/cisco-2911', [], function () {
       '{{service}}',
       '!',
       '{{hostname}}',
+      '{{cdp}}',
       '!', '!', '!',
       '{{enable}}',
       '!', '!', '!', '!', '!',

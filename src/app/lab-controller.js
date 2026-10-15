@@ -1,10 +1,12 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
   var BOOT_MS = 3000;
+  var CDP_TICK_MS = 60000;
+  var LINEPROTO_UP_DELAY_MS = 1000;
 
   // createLab(lab, registry, clock) -> { forDevice(id) -> { lab, hooks }, attach(id, session) }.
   // A change on one device is diffed across the whole lab: the device's own messages join the burst of the
@@ -17,6 +19,24 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
     function specsList() { return Object.keys(registry.specsById).map(function (id) { return registry.specsById[id]; }); }
 
     function now() { return clock ? clock.now() : 0; }
+
+    // Remember when each port's line protocol came up (CDP holdtimes count from there).
+    function trackProtocol(next) {
+      Object.keys(lab.devices).forEach(function (id) {
+        var counters = lab.devices[id].runtime.counters;
+        Object.keys(next[id]).forEach(function (port) {
+          var c = counters[port] || (counters[port] = {});
+          var wasUp = prev[id][port] && prev[id][port].protocol === 'up';
+          if (next[id][port].protocol === 'up' && !wasUp) c.protocolUpAt = now() + LINEPROTO_UP_DELAY_MS;
+          if (next[id][port].protocol !== 'up') c.protocolUpAt = null;
+        });
+      });
+    }
+
+    function protocolUpAt(id, port) {
+      var c = lab.devices[id].runtime.counters[port];
+      return c ? c.protocolUpAt : null;
+    }
 
     // Remember when each port's duplex mismatch began, so its error counters can grow with time.
     function trackMismatch(next) {
@@ -32,6 +52,15 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         });
       });
     }
+
+    // A lab that loads with links already up (restored config) counts them as having just come up.
+    Object.keys(lab.devices).forEach(function (id) {
+      Object.keys(prev[id]).forEach(function (port) {
+        if (prev[id][port].protocol !== 'up') return;
+        var counters = lab.devices[id].runtime.counters;
+        (counters[port] || (counters[port] = {})).protocolUpAt = now();
+      });
+    });
 
     function later(id, text, delayMs) {
       if (!clock || !sessions[id]) return;
@@ -51,6 +80,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         });
       });
       trackMismatch(next);
+      trackProtocol(next);
       prev = next;
     }
 
@@ -62,6 +92,8 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         renderRunning: function () { return runningConfig.render(device.profile, device.running, specsList()); },
         derived: function () { return derive.deriveLab(lab)[id]; },
         iface: function (name) { return derive.deriveLab(lab)[id][name]; },
+        // CDP neighbours visible from this device (sim/cdp.js).
+        cdpNeighbors: function () { return cdp.neighbors(lab, derive.deriveLab(lab), id, now(), protocolUpAt); },
         // Mismatch error counters for a port: { runts, crc, inputErrors, collisions, lateCollision }.
         counters: function (name) {
           var c = device.runtime.counters[name] || {};
@@ -100,6 +132,15 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
       function configChanged(dev, kind, log) { publish({ source: id, log: log }); }
 
       return { lab: facade, hooks: { configChanged: configChanged } };
+    }
+
+    // Every CDP interval, each end of a duplex-mismatched cable with CDP on at both ends logs it (ARCH §9.2 rule 7).
+    if (clock) {
+      clock.scheduleRepeating(CDP_TICK_MS, function () {
+        cdp.mismatchReports(lab, derive.deriveLab(lab)).forEach(function (r) {
+          later(r.deviceId, syslog.duplexMismatch(r.port, r.localHalf, r.peerHost, r.peerPort, r.peerHalf), 0);
+        });
+      });
     }
 
     return { forDevice: forDevice, attach: function (id, session) { sessions[id] = session; } };
