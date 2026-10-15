@@ -57,6 +57,7 @@ CT.define('app/challenge-area', [
     return {
       open: open,
       renderList: function () { list.render(); },
+      showStatus: function (status) { list.setStatus(status); },
       // Called on a short timer while the detail view is showing: recall challenges complete themselves.
       tick: function () { controller.poll(); detail.render(); },
       abort: function () { detail.abort(); },

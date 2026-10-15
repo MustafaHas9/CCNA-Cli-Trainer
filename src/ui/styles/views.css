@@ -110,3 +110,11 @@
 .ct-solution-role { color: #9cdcfe; font-size: 12px; margin-top: 6px; }
 .ct-solution { margin: 2px 0; padding: 6px 8px; background: #1e1e1e; border: 1px solid #3c3c3c; white-space: pre-wrap; }
 .ct-challenge-lab { flex: 1 1 auto; min-height: 340px; margin-top: 8px; }
+
+/* ---- progress tab (P3-06) ---- */
+.ct-progress { height: 100%; overflow-y: auto; }
+.ct-progress h2 { margin: 0 0 6px 0; font-size: 18px; }
+.ct-progress h3 { margin: 16px 0 6px 0; font-size: 14px; color: #9cdcfe; }
+.ct-table { border-collapse: collapse; font-size: 13px; min-width: 60%; }
+.ct-table th, .ct-table td { text-align: left; padding: 4px 12px 4px 0; border-bottom: 1px solid #3c3c3c; }
+.ct-table th { color: #cccccc; font-weight: normal; }

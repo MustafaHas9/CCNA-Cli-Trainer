@@ -104,6 +104,45 @@ CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage'], f
         });
       } },
 
+      { name: 'giving up makes a challenge due: Review (1) lists it, and the Progress tab shows the attempt', run: function (t) {
+        withApp(function (root) {
+          t.ok(startsWith(root, '.ct-nav', 'Review (0)'));
+          openChallenges(root);
+          openCard(root, 'R1 cannot reach the switch');
+          byText(root, '.ct-challenge-actions .ct-btn', 'Give up').click();
+          t.ok(startsWith(root, '.ct-nav', 'Review (1)'), 'one challenge waits for review');
+          startsWith(root, '.ct-nav', 'Review (').click();
+          var cards = all(root, '.ct-card');
+          t.equal(cards.length, 1);
+          t.ok(cards[0].textContent.indexOf('R1 cannot reach the switch') !== -1);
+          t.ok(cards[0].textContent.indexOf('Due') !== -1);
+
+          byText(root, '.ct-nav', 'Progress').click();
+          var progress = root.querySelector('.ct-progress').textContent;
+          t.ok(progress.indexOf('Gave up') !== -1, 'the attempt is in the history table');
+          t.ok(progress.indexOf('1 challenge(s) due for review') !== -1);
+          t.ok(progress.indexOf('IPv4 addressing') !== -1, 'the day appears in the mastery table');
+        });
+      } },
+
+      { name: 'a clean pass is Passed (not due), counted as tried on the Progress tab', run: function (t) {
+        withApp(function (root) {
+          openChallenges(root);
+          openCard(root, 'Bring up R1 G0/0');
+          var sink = detailSink(root);
+          ['enable', 'configure terminal', 'interface g0/0', 'ip address 192.168.1.1 255.255.255.0',
+            'description ## to SW1 ##', 'no shutdown', 'end'].forEach(function (l) { line(sink, l); });
+          byText(root, '.ct-challenge-actions .ct-btn', 'Check').click();
+          t.ok(root.querySelector('.ct-outcome').textContent.indexOf('★★★') !== -1, 'three stars with no hints');
+          t.ok(startsWith(root, '.ct-nav', 'Review (0)'), 'not due for a day');
+          byText(root, '.ct-challenge-head .ct-btn', '← Challenges').click();
+          setFilter(root, 'Status', 'Passed');
+          t.equal(all(root, '.ct-card').length, 1);
+          byText(root, '.ct-nav', 'Progress').click();
+          t.ok(root.querySelector('.ct-progress').textContent.indexOf('1/3') !== -1, 'tried 1 of 3');
+        });
+      } },
+
       { name: 'Reset gives a fresh lab and keeps the attempt going', run: function (t) {
         withApp(function (root) {
           openChallenges(root);

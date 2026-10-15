@@ -81,7 +81,11 @@ CT.define('ui/views/challenge-list-view', ['ui/dom'], function (dom) {
     }
 
     render();
-    return { render: render };
+    return {
+      render: render,
+      // Pre-select a status (used by the Review button).
+      setStatus: function (value) { f.status.sel.value = value; render(); }
+    };
   }
 
   return { create: create };

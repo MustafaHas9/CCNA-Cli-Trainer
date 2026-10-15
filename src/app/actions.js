@@ -1,6 +1,6 @@
 // src/app/actions.js — the few mutations and view-models app/main.js's composition root uses. [P1-14, P1-15, P2-06, P3-05]
 // App actions (ARCHITECTURE §5.2): distinct from command handlers, which mutate ctx.config instead.
-CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'store/backup', 'sim/derive', 'model/ifname'], function (runningConfig, configLoader, backup, derive, ifname) {
+CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'store/backup', 'sim/derive', 'model/ifname', 'challenge/srs'], function (runningConfig, configLoader, backup, derive, ifname, srs) {
   'use strict';
 
   // Applies state.settings onto a freshly created session (its own settings object is separate
@@ -88,18 +88,66 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
     };
   }
 
-  // ---- challenge history ----
-  // Adds a finished attempt to the saved history (newest 500 kept).
+  // ---- challenge history and review schedule ----
+  // Adds a finished attempt to the saved history (newest 500 kept) and updates that challenge's review record.
   function recordAttempt(persist, attempt) {
-    var attempts = persist.get('history').attempts.concat([JSON.parse(JSON.stringify(attempt))]);
+    var copy = JSON.parse(JSON.stringify(attempt));
+    var attempts = persist.get('history').attempts.concat([copy]);
     if (attempts.length > 500) attempts = attempts.slice(attempts.length - 500);
     persist.set('history', { attempts: attempts });
+
+    var progress = Object.assign({}, persist.get('progress').challenges);
+    var next = srs.applyAttempt(progress[copy.challengeId] || null, copy);
+    if (next) progress[copy.challengeId] = next;
+    persist.set('progress', { challenges: progress });
   }
 
-  // 'New' until attempted; 'Passed' once any attempt passed. (P3-06 refines this with the review schedule.)
+  // 'New' until a pass or give-up; then Due / Passed / Mastered by the review schedule.
   function challengeStatus(persist, id) {
-    var passed = persist.get('history').attempts.some(function (a) { return a.challengeId === id && a.outcome === 'pass'; });
-    return passed ? 'Passed' : 'New';
+    return srs.status(persist.get('progress').challenges[id] || null, persist.now());
+  }
+
+  // Challenge ids waiting for review, for challenges the player can see (day <= maxDay), at most 10.
+  function reviewQueue(persist, env, maxDay) {
+    var byId = {};
+    env.challenges.forEach(function (c) { byId[c.id] = c; });
+    return srs.queue(persist.get('progress').challenges, persist.now(), function (id) { return byId[id] && byId[id].day <= maxDay; });
+  }
+
+  // What the Progress tab shows: mastery per day, accuracy per tag, and the last 50 attempts.
+  function progressSummary(persist, env, maxDay) {
+    var progress = persist.get('progress').challenges;
+    var now = persist.now();
+    var byId = {};
+    env.challenges.forEach(function (c) { byId[c.id] = c; });
+
+    var perDay = env.days.filter(function (d) { return d.day <= maxDay; }).map(function (d) {
+      var mastered = d.challenges.filter(function (c) { return progress[c.id] && progress[c.id].box >= srs.MASTERED_BOX; }).length;
+      var tried = d.challenges.filter(function (c) { return progress[c.id]; }).length;
+      return { day: d.day, title: d.title, total: d.challenges.length, tried: tried, mastered: mastered,
+        percent: d.challenges.length ? Math.round(mastered * 100 / d.challenges.length) : 0 };
+    });
+
+    var tags = {};
+    var attempts = persist.get('history').attempts;
+    attempts.forEach(function (a) {
+      var c = byId[a.challengeId];
+      if (!c || (a.outcome !== 'pass' && a.outcome !== 'gave-up')) return;
+      c.tags.forEach(function (tag) {
+        var t = tags[tag] || (tags[tag] = { tag: tag, attempts: 0, passes: 0 });
+        t.attempts++;
+        if (a.outcome === 'pass') t.passes++;
+      });
+    });
+    var perTag = Object.keys(tags).sort().map(function (k) {
+      return { tag: k, attempts: tags[k].attempts, passes: tags[k].passes, percent: Math.round(tags[k].passes * 100 / tags[k].attempts) };
+    });
+
+    var recent = attempts.slice(-50).reverse().map(function (a) {
+      var c = byId[a.challengeId];
+      return { title: c ? c.title : a.challengeId, day: a.day, outcome: a.outcome, stars: a.stars, hintsUsed: a.hintsUsed, endedAt: a.endedAt, durationMs: a.durationMs };
+    });
+    return { perDay: perDay, perTag: perTag, recent: recent, due: reviewQueue(persist, env, maxDay).length, now: now };
   }
 
   // ---- backup glue ----
@@ -120,7 +168,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
       apply: function (mode, alsoLabs) {
         if (!pending) return { ok: false, message: 'Nothing to import — preview a backup first.' };
         persist.savePreImport();
-        var snap = mode === 'replace' ? backup.replace(pending) : backup.merge(persist.snapshot(), pending, { alsoLabs: alsoLabs });
+        var snap = mode === 'replace' ? backup.replace(pending) : backup.merge(persist.snapshot(), pending, { alsoLabs: alsoLabs, recomputeProgress: function (attempts) { return srs.recompute(attempts); } });
         persist.restoreSnapshot(snap);
         persist.flush();
         pending = null;
@@ -132,7 +180,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
 
   return {
     applySettings: applySettings, captureLab: captureLab, restoreLab: restoreLab, watchLab: watchLab,
-    topologySnapshot: topologySnapshot, resetDevice: resetDevice, recordAttempt: recordAttempt, challengeStatus: challengeStatus,
+    topologySnapshot: topologySnapshot, resetDevice: resetDevice, recordAttempt: recordAttempt, challengeStatus: challengeStatus, reviewQueue: reviewQueue, progressSummary: progressSummary,
     prepareExport: prepareExport, importSession: importSession
   };
 });
