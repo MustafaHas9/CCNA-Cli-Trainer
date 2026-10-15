@@ -22,7 +22,8 @@ CT.define('commands/show/interfaces-status', ['util/text', 'model/config', 'mode
   return {
     id: 'show.interfaces.status',
     modes: ['user-exec', 'priv-exec'],
-    scope: { deviceKinds: ['switch'] },
+    // Only this keyword is switch-only; the shared keywords before it must stay visible on a router.
+    altScope: { 'status': { deviceKinds: ['switch'] } },
     syntax: 'show interfaces status',
     pipe: true,
     help: { status: 'Display interface line status' },

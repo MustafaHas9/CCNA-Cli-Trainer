@@ -258,6 +258,7 @@ CT.define('engine/session', [
         clock: clock,
         out: direct ? {
           print: function (text) { write(text + '\n'); },
+          write: function (text) { write(text); },
           lines: function (arr) { arr.forEach(function (l) { write(l + '\n'); }); }
         } : {
           print: function (text) { outBuf.push(text); },

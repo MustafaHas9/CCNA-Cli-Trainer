@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -92,6 +92,16 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         renderRunning: function () { return runningConfig.render(device.profile, device.running, specsList()); },
         derived: function () { return derive.deriveLab(lab)[id]; },
         iface: function (name) { return derive.deriveLab(lab)[id][name]; },
+        // ping: plan the replies (no side effects), then commit the ARP entries and duplicate-address logs.
+        planPing: function (targetIp) { return ping.plan(lab, derive.deriveLab(lab), id, targetIp); },
+        commitPing: function (plan) {
+          if (plan.reachable && plan.arpNeeded) {
+            arp.learn(device, plan.arpTarget, plan.target.mac, plan.source.iface, now());
+            arp.learn(lab.devices[plan.target.device], plan.source.ip, plan.source.mac, plan.target.iface, now());
+          }
+          plan.dupAddr.forEach(function (d) { later(d.deviceId, d.text, 0); });
+        },
+        arpTable: function () { return arp.table(device, now()); },
         // CDP neighbours visible from this device (sim/cdp.js).
         cdpNeighbors: function () { return cdp.neighbors(lab, derive.deriveLab(lab), id, now(), protocolUpAt); },
         // Mismatch error counters for a port: { runts, crc, inputErrors, collisions, lateCollision }.
@@ -117,6 +127,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         // and announces its own ports once the boot time has passed.
         reload: function () {
           device.runtime.state = 'booting';
+          device.runtime.arp = [];
           device.running = modelConfig.createDefaultTree(device.profile);
           // 'all-up': a saved config omits "shutdown" for ports that were up, so absence means up (ARCH §5.4).
           if (device.startupText) configLoader.replay(device, device.startupText, registry, { baseline: 'all-up' });
