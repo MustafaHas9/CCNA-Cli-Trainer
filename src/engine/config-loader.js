@@ -20,9 +20,9 @@ CT.define('engine/config-loader', ['engine/tokenizer', 'engine/matcher', 'engine
     if (!baseline) return;
     device.running = modelConfig.createDefaultTree(device.profile);
     if (baseline === 'all-up') {
+      // A full config dump lists "shutdown" for every interface that is shut and omits it otherwise.
       Object.keys(device.running.interfaces).forEach(function (name) {
-        var typeDef = modelConfig.typeDefForName(name, device.profile);
-        if (typeDef && !typeDef.virtual) device.running.interfaces[name].shutdown = false;
+        device.running.interfaces[name].shutdown = false;
       });
     }
   }

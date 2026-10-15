@@ -1,0 +1,56 @@
+/* src/ui/styles/canvas.css — the topology picture, device tabs and the stacked sandbox layout. [P2-06] */
+.ct-sandbox {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.ct-canvas-host {
+  flex: 0 0 auto;
+  height: 190px;
+  border: 1px solid #3c3c3c;
+  background: #181818;
+  margin-bottom: 8px;
+}
+.ct-topology {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ct-link { stroke: #7a7a7a; stroke-width: 3; }
+.ct-icon-body { fill: #2d3a4a; stroke: #6fa8dc; stroke-width: 2; }
+.ct-icon-switch .ct-icon-body { fill: #2d4a3a; stroke: #7fc8a0; }
+.ct-icon-mark { stroke: #e6e6e6; stroke-width: 2; }
+.ct-device { cursor: pointer; }
+.ct-device:hover .ct-icon-body,
+.ct-device-active .ct-icon-body { stroke-width: 4; }
+.ct-device-label { fill: #e6e6e6; font-size: 15px; font-family: inherit; }
+.ct-port-label { fill: #9cdcfe; font-size: 12px; font-family: inherit; }
+.ct-light { stroke: #111; stroke-width: 1; }
+.ct-light-up { fill: #3fb950; }
+.ct-light-down { fill: #f85149; }
+.ct-light-admin { fill: #8b949e; }
+.ct-tabs {
+  display: flex;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.ct-tab {
+  background: #2d2d30;
+  color: #cccccc;
+  border: 1px solid #3c3c3c;
+  border-bottom: 0;
+  border-radius: 4px 4px 0 0;
+  padding: 4px 12px;
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ct-tab-active { background: #1e1e1e; color: #ffffff; border-color: #5a5a5a; }
+.ct-unread { color: #f0b429; margin-left: 6px; font-size: 11px; }
+.ct-panes {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.ct-pane { height: 100%; }
+.ct-pane[hidden] { display: none; }

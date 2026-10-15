@@ -1,35 +1,101 @@
-// src/ui/views/sandbox-view.js — single-router sandbox: one terminal, mounted into the app shell. [P1-14]
-CT.define('ui/views/sandbox-view', ['ui/terminal/terminal-view', 'ui/terminal/keymap'], function (terminalView, keymap) {
+// src/ui/views/sandbox-view.js — the lab sandbox: topology picture on top, one terminal tab per device below. [P1-14, P2-06]
+CT.define('ui/views/sandbox-view', [
+  'ui/dom', 'ui/terminal/terminal-view', 'ui/terminal/keymap', 'ui/canvas/topology-view'
+], function (dom, terminalView, keymap, topologyView) {
   'use strict';
 
-  function mount(shell, session) {
-    var view = terminalView.create(shell.content, session);
+  // opts: { terminals: [{ id, title(): string, session }], snapshot(): topology snapshot (ui/canvas/topology-view) }
+  function mount(shell, opts) {
+    var root = dom.h('div', { className: 'ct-sandbox' });
+    var canvasHost = dom.h('div', { className: 'ct-canvas-host' });
+    var tabBar = dom.h('div', { className: 'ct-tabs', role: 'tablist' });
+    var panes = dom.h('div', { className: 'ct-panes' });
+    root.appendChild(canvasHost);
+    root.appendChild(tabBar);
+    root.appendChild(panes);
+    shell.content.appendChild(root);
 
-    function tick() {
-      view.render();
-      shell.setAbortVisible(session.jobActive());
+    var topology = topologyView.create(canvasHost, { onSelect: function (id) { activate(id); } });
+    var entries = {};
+    var activeId = null;
+    var lastSnapshot = '';
+
+    function render() {
+      opts.terminals.forEach(function (t) {
+        var e = entries[t.id];
+        var seen = t.session.committedText().length;
+        if (t.id === activeId) { e.view.render(); e.seen = seen; } else if (seen !== e.seen) e.unread = true;
+        e.label.textContent = t.title();
+        e.dot.hidden = !e.unread;
+      });
+      var snap = opts.snapshot();
+      var json = JSON.stringify(snap) + activeId;
+      if (json !== lastSnapshot) {
+        lastSnapshot = json;
+        topology.setActive(activeId);
+        topology.render(snap);
+      }
+      shell.setAbortVisible(!!activeId && entries[activeId].session.jobActive());
     }
 
-    keymap.attach(view.sink, session, tick);
-    shell.onAbort(function () { session.breakKey(); tick(); view.focus(); });
-    view.el.addEventListener('mousedown', function () { view.focus(); });
+    function activate(id) {
+      activeId = id;
+      opts.terminals.forEach(function (t) {
+        var e = entries[t.id];
+        var on = t.id === id;
+        e.pane.hidden = !on;
+        e.tab.className = 'ct-tab' + (on ? ' ct-tab-active' : '');
+        e.tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      var e = entries[id];
+      e.unread = false;
+      e.seen = e.session.committedText().length;
+      render();
+      e.view.focus();
+    }
 
-    // Keys only reach the session through the hidden sink, so a click anywhere else on the page
-    // (or returning to the tab) must hand focus back — except while the user is selecting text to
-    // copy, or working inside a dialog.
+    opts.terminals.forEach(function (t) {
+      var pane = dom.h('div', { className: 'ct-pane' });
+      pane.hidden = true;
+      panes.appendChild(pane);
+      var view = terminalView.create(pane, t.session);
+      keymap.attach(view.sink, t.session, render);
+      view.el.addEventListener('mousedown', function () { view.focus(); });
+
+      var tab = dom.h('button', { className: 'ct-tab', type: 'button', role: 'tab' });
+      var label = dom.h('span', { className: 'ct-tab-label' });
+      var dot = dom.h('span', { className: 'ct-unread', title: 'New messages' }, '●');
+      dot.hidden = true;
+      tab.appendChild(label);
+      tab.appendChild(dot);
+      tab.addEventListener('click', function () { activate(t.id); });
+      tabBar.appendChild(tab);
+
+      entries[t.id] = { session: t.session, view: view, pane: pane, tab: tab, label: label, dot: dot, unread: false, seen: 0 };
+      t.session.attach();
+      entries[t.id].seen = t.session.committedText().length;
+    });
+
+    shell.onAbort(function () {
+      if (!activeId) return;
+      entries[activeId].session.breakKey();
+      render();
+      entries[activeId].view.focus();
+    });
+
+    // Keys only reach a session through its hidden sink, so a click anywhere else on the page (or returning to
+    // the tab) hands focus back — except while text is selected to copy, or a dialog is open.
     function refocus() {
-      if (document.querySelector('.ct-modal-overlay')) return;
+      if (!activeId || document.querySelector('.ct-modal-overlay')) return;
       if (window.getSelection && String(window.getSelection()).length > 0) return;
-      view.focus();
+      entries[activeId].view.focus();
     }
     document.addEventListener('click', refocus);
     window.addEventListener('focus', refocus);
 
-    session.attach();
-    tick();
-    view.focus();
+    activate(opts.terminals[0].id);
 
-    return { render: tick, focus: view.focus };
+    return { render: render, activate: activate };
   }
 
   return { mount: mount };

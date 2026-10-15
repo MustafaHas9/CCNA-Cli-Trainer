@@ -7,13 +7,15 @@ course. The build is one `.html` file you open in Microsoft Edge: no install, no
 
 Early release (version 0.1.0). What works today:
 
-- A Packet Tracer–style CLI on a single Cisco 2911 router: `?` help, Tab completion, abbreviations, error carets,
+- A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab completion, abbreviations, error carets,
   `--More--` paging, console messages, running vs startup config, `copy`/`write`/`erase`/`reload`, interfaces,
   `enable secret`, line passwords, `show` commands.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: the Catalyst 2960 switch, the two-device topology, link/CDP/ping state, and the challenge mode with
-hints and spaced-repetition review.
+- A topology picture with live link lights, one terminal per device, link up/down with speed and duplex
+  negotiation, console messages across both devices, `interface range`, and `show interfaces status`.
+
+Not built yet: CDP, ping/ARP, MAC table, and the challenge mode with hints and spaced-repetition review.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or
 protocols. Output follows Packet Tracer / IOS 15.x as closely as practical, but is not guaranteed identical.

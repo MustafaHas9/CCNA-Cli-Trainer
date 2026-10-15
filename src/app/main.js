@@ -1,10 +1,10 @@
 // src/app/main.js — composition root: single-router sandbox with saved state (ARCHITECTURE §4.1, §7). [P1-01, P1-14, P1-15]
 CT.define('app/main', [
   'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
-  'model/lab', 'content/presets/r1-only', 'devices/cisco-2911',
+  'model/lab', 'content/presets/r1-sw1', 'devices/cisco-2911', 'devices/cisco-2960',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
   'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog'
-], function (plugins, stateLib, actions, labController, version, labLib, preset, cisco2911,
+], function (plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960,
   session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog) {
   'use strict';
 
@@ -30,22 +30,30 @@ CT.define('app/main', [
     var state = stateLib.create(persist.get('settings'));
     var registry = plugins.collect();
     var clock = clockLib.createRealClock();
-    var lab = labLib.createFromPreset(preset, { 'cisco-2911': cisco2911 });
-    var device = labLib.deviceByRole(lab, preset.devices[0].role);
+    var lab = labLib.createFromPreset(preset, { 'cisco-2911': cisco2911, 'cisco-2960': cisco2960 });
     actions.restoreLab(lab, persist.get('labSandbox'), registry);
-    var controller = labController.create(device, registry);
+    var controller = labController.createLab(lab, registry, clock);
 
     function syncLab() { persist.set('labSandbox', actions.captureLab(lab, registry)); }
-    actions.watchLab(controller, syncLab);
 
-    var ses = session.create({
-      device: device, registry: registry, clock: clock, deviceKind: device.profile.kind,
-      lab: controller.lab, hooks: controller.hooks
+    var sessions = [];
+    Object.keys(lab.devices).forEach(function (id) {
+      var device = lab.devices[id];
+      var parts = controller.forDevice(id);
+      actions.watchLab(parts, syncLab);
+      var ses = session.create({
+        device: device, registry: registry, clock: clock, deviceKind: device.profile.kind,
+        lab: parts.lab, hooks: parts.hooks
+      });
+      controller.attach(id, ses);
+      actions.applySettings(state, ses);
+      sessions.push({ id: id, title: function () { return device.running.hostname; }, session: ses });
     });
-    actions.applySettings(state, ses);
 
     var shell = appShell.create(root);
-    sandboxView.mount(shell, ses);
+    var sandbox = sandboxView.mount(shell, { terminals: sessions, snapshot: function () { return actions.topologySnapshot(lab); } });
+    // Messages from the other device arrive on timers, not keystrokes, so the screens refresh on a short tick.
+    var refreshId = clock.scheduleRepeating(250, sandbox.render);
 
     // ---- banners ----
     var banners = bannersLib.create(shell.bannerHost);
@@ -93,7 +101,7 @@ CT.define('app/main', [
         onSave: function (next) {
           state.settings = next;
           persist.set('settings', next);
-          actions.applySettings(state, ses);
+          sessions.forEach(function (t) { actions.applySettings(state, t.session); });
           persist.flush();
         }
       });
@@ -120,6 +128,7 @@ CT.define('app/main', [
 
     return {
       dispose: function () {
+        clock.cancel(refreshId);
         document.removeEventListener('visibilitychange', onHide);
         window.removeEventListener('pagehide', flushNow);
         window.removeEventListener('beforeunload', onBeforeUnload);

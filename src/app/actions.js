@@ -1,6 +1,6 @@
-// src/app/actions.js — the few mutations app/main.js's composition root can trigger. [P1-14, P1-15]
+// src/app/actions.js — the few mutations and view-models app/main.js's composition root uses. [P1-14, P1-15, P2-06]
 // App actions (ARCHITECTURE §5.2): distinct from command handlers, which mutate ctx.config instead.
-CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'store/backup'], function (runningConfig, configLoader, backup) {
+CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'store/backup', 'sim/derive', 'model/ifname'], function (runningConfig, configLoader, backup, derive, ifname) {
   'use strict';
 
   // Applies state.settings onto a freshly created session (its own settings object is separate
@@ -35,14 +35,15 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
     };
   }
 
-  // Replays saved text onto the freshly built devices. A save for another preset is ignored.
+  // Replays saved text onto the freshly built devices, matched by device id (so a save made with an
+  // older preset still restores the devices it shares with the current one).
   function restoreLab(lab, save, registry) {
-    if (!save || save.presetId !== lab.presetId || !Array.isArray(save.devices)) return false;
+    if (!save || !Array.isArray(save.devices)) return false;
     save.devices.forEach(function (saved) {
       var d = lab.devices[saved.id];
       if (!d || typeof saved.runningText !== 'string') return;
       d.startupText = typeof saved.startupText === 'string' ? saved.startupText : null;
-      configLoader.replay(d, saved.runningText, registry, { baseline: 'factory' });
+      configLoader.replay(d, saved.runningText, registry, { baseline: 'all-up' });
     });
     return true;
   }
@@ -61,6 +62,22 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
     controller.hooks.configChanged = function () {
       originalChanged.apply(null, arguments);
       onChange();
+    };
+  }
+
+  // What the topology picture draws: positions, live hostnames and a light colour per cable end.
+  function topologySnapshot(lab) {
+    var derived = derive.deriveLab(lab);
+    function end(e) {
+      var st = derived[e.device][e.port];
+      return { device: e.device, port: ifname.short(e.port, lab.devices[e.device].profile), light: st.status === 'up' ? 'up' : (st.admin === 'down' ? 'admin' : 'down') };
+    }
+    return {
+      devices: Object.keys(lab.devices).map(function (id) {
+        var d = lab.devices[id];
+        return { id: id, label: d.running.hostname, kind: d.profile.kind, x: lab.layout[id].x, y: lab.layout[id].y };
+      }),
+      links: lab.links.map(function (l) { return { id: l.id, a: end(l.a), b: end(l.b) }; })
     };
   }
 
@@ -94,6 +111,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
 
   return {
     applySettings: applySettings, captureLab: captureLab, restoreLab: restoreLab, watchLab: watchLab,
+    topologySnapshot: topologySnapshot,
     prepareExport: prepareExport, importSession: importSession
   };
 });
