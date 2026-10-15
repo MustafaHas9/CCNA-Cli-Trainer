@@ -75,6 +75,22 @@ CT.define('tests/browser/terminal-smoke.test', ['app/main'], function (main) {
           document.body.removeChild(root);
         }
       } },
+      { name: 'clicking elsewhere on the page hands keyboard focus back to the terminal', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        try {
+          main.start(root);
+          var sink = root.querySelector('.ct-input-sink');
+          var other = document.createElement('button');
+          root.appendChild(other);
+          other.focus();
+          t.ok(document.activeElement !== sink, 'focus was taken away');
+          other.click();
+          t.ok(document.activeElement === sink, 'the next click returns it');
+        } finally {
+          document.body.removeChild(root);
+        }
+      } },
       { name: 'a beforeunload guard is armed when confirmBeforeClose is on', run: function (t) {
         var root = document.createElement('div');
         document.body.appendChild(root);

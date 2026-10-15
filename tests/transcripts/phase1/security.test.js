@@ -66,7 +66,7 @@ Router(config)#`
           match: 'tail',
           expect: `
 Press RETURN to get started.
-Router>
+
 User Access Verification
 
 Password:

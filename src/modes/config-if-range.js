@@ -9,6 +9,6 @@ CT.define('modes/config-if-range', [], function () {
     fallbackTo: 'global-config',
     helpHeader: 'Interface configuration commands:',
     exitTo: 'global-config',
-    historyBucket: 'config'
+    historyBucket: 'exec'
   };
 });

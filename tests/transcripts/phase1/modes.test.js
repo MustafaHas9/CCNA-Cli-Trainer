@@ -98,6 +98,35 @@ Router#enable`
         });
       } },
 
+      { name: 'one history buffer is shared by EXEC and config modes, like a real session', run: function (t) {
+        transcript.run(t, {
+          preset: 'r1-only', device: 'R1',
+          keys: 'enable\nshow clock\nconf t\n{UP}{UP}{UP}',
+          match: 'tail',
+          expect: `
+Router(config)#enable`
+        });
+      } },
+
+      { name: 'logging out waits for RETURN: no prompt is printed until Enter is pressed', run: function (t) {
+        transcript.run(t, {
+          preset: 'r1-only', device: 'R1',
+          keys: 'enable\nexit\n',
+          match: 'tail',
+          expect: `
+Press RETURN to get started.
+`
+        });
+        transcript.run(t, {
+          preset: 'r1-only', device: 'R1',
+          keys: 'enable\nexit\n\n',
+          match: 'tail',
+          expect: `
+Press RETURN to get started.
+Router>`
+        });
+      } },
+
       { name: '"end" from config mode leaves config with the SYS-5-CONFIG_I notice', run: function (t) {
         transcript.run(t, {
           preset: 'r1-only', device: 'R1',

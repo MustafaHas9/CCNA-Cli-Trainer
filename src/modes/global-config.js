@@ -9,6 +9,6 @@ CT.define('modes/global-config', [], function () {
     fallbackTo: null,
     helpHeader: 'Configure commands:',
     exitTo: 'priv-exec',
-    historyBucket: 'config'
+    historyBucket: 'exec'
   };
 });

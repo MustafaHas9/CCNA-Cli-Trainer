@@ -9,6 +9,6 @@ CT.define('modes/config-line', [], function () {
     fallbackTo: 'global-config',
     helpHeader: 'Line configuration commands:',
     exitTo: 'global-config',
-    historyBucket: 'config'
+    historyBucket: 'exec'
   };
 });

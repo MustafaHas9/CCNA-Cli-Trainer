@@ -310,7 +310,7 @@ CT.define('engine/session', [
           var piped = pipeLib.apply(lines, pipeSpec.modifier, pipeSpec.pattern);
           lines = piped.error ? ['% Invalid regular expression'] : piped.lines;
         }
-        writePaged(lines, flushAfterCommand);
+        writePaged(lines, function () { if (!state.pendingReturn) flushAfterCommand(); });
       });
     }
 
