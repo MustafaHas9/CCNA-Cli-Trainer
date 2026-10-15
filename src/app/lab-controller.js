@@ -62,6 +62,8 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
       });
     });
 
+    macTable.learnFromCdp(lab, prev, now());
+
     function later(id, text, delayMs) {
       if (!clock || !sessions[id]) return;
       clock.schedule(delayMs, function () { sessions[id].deliver(text); });

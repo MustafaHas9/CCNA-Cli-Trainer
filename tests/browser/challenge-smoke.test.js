@@ -1,6 +1,9 @@
 // tests/browser/challenge-smoke.test.js — the Challenges tab: list, filters, a full attempt, give up (P3-05). [P3-05]
-CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage'], function (main, storage) {
+CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage', 'app/challenge-env'], function (main, storage, challengeEnv) {
   'use strict';
+
+  var ALL = challengeEnv.collect().challenges;
+  function count(fn) { return ALL.filter(fn).length; }
 
   function press(sink, key) { sink.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true })); }
   function line(sink, text) { text.split('').forEach(function (ch) { press(sink, ch); }); press(sink, 'Enter'); }
@@ -45,16 +48,16 @@ CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage'], f
       { name: 'the Challenges tab lists the packs and the filters narrow them', run: function (t) {
         withApp(function (root) {
           openChallenges(root);
-          t.equal(all(root, '.ct-card').length, 3, 'all three seed challenges');
+          t.equal(all(root, '.ct-card').length, ALL.length, 'every unlocked challenge is listed');
           setFilter(root, 'Type', 'recall');
-          t.equal(all(root, '.ct-card').length, 1);
+          t.equal(all(root, '.ct-card').length, count(function (c) { return c.type === 'recall'; }));
           setFilter(root, 'Type', '');
           setFilter(root, 'Status', 'Passed');
           t.equal(all(root, '.ct-card').length, 0, 'nothing is passed yet');
           t.ok(root.textContent.indexOf('No challenges match') !== -1);
           setFilter(root, 'Status', '');
           setFilter(root, 'Day', '8');
-          t.equal(all(root, '.ct-card').length, 3, 'all seed challenges are Day 8');
+          t.equal(all(root, '.ct-card').length, count(function (c) { return c.day === 8; }), 'only Day 8');
         });
       } },
 
@@ -98,7 +101,7 @@ CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage'], f
           t.ok(outcome.textContent.indexOf('Gave up') !== -1);
           t.ok(outcome.textContent.indexOf('no shutdown') !== -1, 'solution shown');
           byText(root, '.ct-challenge-head .ct-btn', '← Challenges').click();
-          t.equal(all(root, '.ct-card').length, 3);
+          t.equal(all(root, '.ct-card').length, ALL.length);
           setFilter(root, 'Status', 'Passed');
           t.equal(all(root, '.ct-card').length, 0, 'giving up is not a pass');
         });
@@ -139,7 +142,7 @@ CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage'], f
           setFilter(root, 'Status', 'Passed');
           t.equal(all(root, '.ct-card').length, 1);
           byText(root, '.ct-nav', 'Progress').click();
-          t.ok(root.querySelector('.ct-progress').textContent.indexOf('1/3') !== -1, 'tried 1 of 3');
+          t.ok(root.querySelector('.ct-progress').textContent.indexOf('1/' + count(function (c) { return c.day === 8; })) !== -1, 'tried 1 of the Day 8 challenges');
         });
       } },
 

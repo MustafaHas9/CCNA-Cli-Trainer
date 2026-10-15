@@ -14,6 +14,15 @@ CT.define('tests/challenges/all-challenges.test', [
     return v.check(view, check, { evaluate: function (c) { return evaluate(view, c); } });
   }
 
+  // Every check in a list, including those nested inside all / any / not.
+  function walk(checks, fn) {
+    checks.forEach(function (c) {
+      fn(c);
+      if (c.checks) walk(c.checks, fn);
+      if (c.check) walk([c.check], fn);
+    });
+  }
+
   function rolesOf(challenge) {
     var preset = env.presets[challenge.lab.preset];
     return preset.devices.map(function (d) { return d.role; });
@@ -61,10 +70,13 @@ CT.define('tests/challenges/all-challenges.test', [
     cases.push({ name: c.id + ': setup replays cleanly and the checks resolve', run: function (t) {
       var h = open(c);
       var view = h.view();
-      c.checks.forEach(function (ch) {
-        if (ch.rule === 'command.executed') t.ok(view.resolveCommand(ch.command, ch.device, ch.mode), c.id + ': "' + ch.command + '" is not a command');
+      var hasCommandCheck = false;
+      walk(c.checks, function (ch) {
+        if (ch.rule !== 'command.executed') return;
+        hasCommandCheck = true;
+        t.ok(view.resolveCommand(ch.command, ch.device, ch.mode), c.id + ': "' + ch.command + '" is not a command');
       });
-      if (c.type === 'recall') t.ok(c.checks.some(function (ch) { return ch.rule === 'command.executed'; }), c.id + ': a recall challenge needs command.executed');
+      if (c.type === 'recall') t.ok(hasCommandCheck, c.id + ': a recall challenge needs command.executed');
     } });
 
     cases.push({ name: c.id + ': is not already solved', run: function (t) {
