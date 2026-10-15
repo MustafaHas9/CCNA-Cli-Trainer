@@ -1,16 +1,94 @@
-// src/sim/derive.js — derived (operational) interface state from config. [P1-12]
-// Phase 1 only (ARCHITECTURE §9.1): no links exist yet, so a no-shut interface can never reach
-// up/up. sim/link-state.js (P2-03) extends deriveInterface with link/peer/speed-duplex rules.
-CT.define('sim/derive', [], function () {
+// src/sim/derive.js — derived (operational) interface state from config and the cabling (ARCH §9). [P1-12, P2-03]
+CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state'], function (modelConfig, topology, linkState) {
   'use strict';
 
-  // { status: 'administratively down'|'down'|'up', protocol: 'down'|'up' }
+  // Config-only view, used until a caller can supply the lab: no cable means never up.
+  // -> { status: 'administratively down'|'down'|'up', protocol: 'down'|'up' }
   function deriveInterface(ifcConfig) {
     if (ifcConfig.shutdown) return { status: 'administratively down', protocol: 'down' };
     return { status: 'down', protocol: 'down' };
   }
 
-  function deriveDevice(device) {
+  function endFor(device, port) {
+    var ifc = device.running.interfaces[port];
+    return {
+      admin: ifc.shutdown ? 'down' : 'up',
+      booting: device.runtime.state === 'booting',
+      speed: ifc.speed,
+      duplex: ifc.duplex,
+      caps: modelConfig.typeDefForName(port, device.profile).speeds
+    };
+  }
+
+  function portState(ifc, link, peer, oper, mismatch) {
+    var admin = ifc.shutdown ? 'down' : 'up';
+    return {
+      admin: admin,
+      link: link ? 'up' : 'down',
+      protocol: link ? 'up' : 'down',
+      status: admin === 'down' ? 'administratively down' : (link ? 'up' : 'down'),
+      portStatus: admin === 'down' ? 'disabled' : (link ? 'connected' : 'notconnect'),
+      peer: peer,
+      oper: oper,
+      mismatch: !!mismatch
+    };
+  }
+
+  function virtualState(device, name, anyPortUp) {
+    var ifc = device.running.interfaces[name];
+    var typeDef = modelConfig.typeDefForName(name, device.profile);
+    var admin = ifc.shutdown ? 'down' : 'up';
+    var status = 'administratively down';
+    var protocol = 'down';
+    if (admin === 'up') {
+      // The router's Vlan1 is inert (PT quirk); a switch SVI is up/down until a port in the VLAN comes up.
+      status = typeDef.inert ? 'down' : 'up';
+      protocol = !typeDef.inert && anyPortUp ? 'up' : 'down';
+    }
+    return {
+      admin: admin, link: protocol, protocol: protocol, status: status,
+      portStatus: admin === 'down' ? 'disabled' : (protocol === 'up' ? 'connected' : 'notconnect'),
+      peer: null, oper: null, mismatch: false
+    };
+  }
+
+  // -> { deviceId: { ifaceName: { admin, link, protocol, status, portStatus, peer, oper, mismatch } } }
+  function deriveLab(lab) {
+    var out = {};
+    Object.keys(lab.devices).forEach(function (id) { out[id] = {}; });
+
+    var resolved = {};
+    lab.links.forEach(function (l) {
+      var a = lab.devices[l.a.device];
+      var b = lab.devices[l.b.device];
+      var r = linkState.resolve(endFor(a, l.a.port), endFor(b, l.b.port));
+      resolved[l.a.device + '|' + l.a.port] = { r: r, side: 'a', peer: l.b };
+      resolved[l.b.device + '|' + l.b.port] = { r: r, side: 'b', peer: l.a };
+    });
+
+    Object.keys(lab.devices).forEach(function (id) {
+      var device = lab.devices[id];
+      var anyPortUp = false;
+      modelConfig.listInterfaceNames(device.profile).forEach(function (name) {
+        var typeDef = modelConfig.typeDefForName(name, device.profile);
+        if (typeDef.virtual) return;
+        var hit = resolved[id + '|' + name];
+        var up = !!(hit && hit.r.up);
+        if (up) anyPortUp = true;
+        out[id][name] = portState(device.running.interfaces[name], up,
+          hit ? { device: hit.peer.device, port: hit.peer.port } : null,
+          up ? hit.r[hit.side] : null, up && hit.r.mismatch);
+      });
+      modelConfig.listInterfaceNames(device.profile).forEach(function (name) {
+        if (modelConfig.typeDefForName(name, device.profile).virtual) out[id][name] = virtualState(device, name, anyPortUp);
+      });
+    });
+    return out;
+  }
+
+  // One device's interfaces. With the lab, includes cabling and negotiation; without it, config only.
+  function deriveDevice(device, lab) {
+    if (lab) return deriveLab(lab)[device.id];
     var result = {};
     Object.keys(device.running.interfaces).forEach(function (name) {
       result[name] = deriveInterface(device.running.interfaces[name]);
@@ -18,5 +96,5 @@ CT.define('sim/derive', [], function () {
     return result;
   }
 
-  return { deriveInterface: deriveInterface, deriveDevice: deriveDevice };
+  return { deriveInterface: deriveInterface, deriveDevice: deriveDevice, deriveLab: deriveLab };
 });
