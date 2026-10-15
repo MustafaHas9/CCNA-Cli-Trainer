@@ -66,7 +66,11 @@ CT.define('engine/config-loader', ['engine/tokenizer', 'engine/matcher', 'engine
       }
 
       var accept = acceptEntryFor(r.node);
-      if (accept.stub) return; // nothing to apply
+      if (accept.stub) {
+        // Normally a stub line is skipped; strict callers (challenge setup) want to hear about it.
+        if (opts && opts.strict) errorList.push({ lineNo: idx + 1, text: trimmed, message: '% Trainer: this command is not implemented yet.' });
+        return;
+      }
 
       var spec = registry.specsById[accept.specId];
       if (!spec || !spec.run) return;
