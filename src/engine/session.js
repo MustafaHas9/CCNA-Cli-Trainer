@@ -389,6 +389,7 @@ CT.define('engine/session', [
     function handleResolved(resolved, raw, tok) {
       var r = resolved.result;
       var promptLen = promptText().length;
+      if (r.type !== 'ok') device.runtime.commandErrors = (device.runtime.commandErrors || 0) + 1;
 
       if (r.type === 'invalid') {
         write(errors.caretLine(promptLen, r.column) + '\n' + errors.invalidInput() + '\n\n');
