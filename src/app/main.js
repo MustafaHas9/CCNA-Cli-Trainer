@@ -37,13 +37,14 @@ CT.define('app/main', [
     function syncLab() { persist.set('labSandbox', actions.captureLab(lab, registry)); }
 
     var sessions = [];
+    var parts = {};
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
-      var parts = controller.forDevice(id);
-      actions.watchLab(parts, syncLab);
+      parts[id] = controller.forDevice(id);
+      actions.watchLab(parts[id], syncLab);
       var ses = session.create({
         device: device, registry: registry, clock: clock, deviceKind: device.profile.kind,
-        lab: parts.lab, hooks: parts.hooks
+        lab: parts[id].lab, hooks: parts[id].hooks
       });
       controller.attach(id, ses);
       actions.applySettings(state, ses);
@@ -51,7 +52,21 @@ CT.define('app/main', [
     });
 
     var shell = appShell.create(root);
-    var sandbox = sandboxView.mount(shell, { terminals: sessions, snapshot: function () { return actions.topologySnapshot(lab); } });
+    var skipUnloadGuard = false;
+    var sandbox = sandboxView.mount(shell, {
+      terminals: sessions,
+      snapshot: function () { return actions.topologySnapshot(lab); },
+      onResetDevice: function (id, factory) {
+        var entry = sessions.filter(function (t) { return t.id === id; })[0];
+        actions.resetDevice(parts[id], entry.session, factory);
+      },
+      onResetLab: function () {
+        persist.set('labSandbox', null);
+        persist.flush();
+        skipUnloadGuard = true;
+        reload();
+      }
+    });
     // Messages from the other device arrive on timers, not keystrokes, so the screens refresh on a short tick.
     var refreshId = clock.scheduleRepeating(250, sandbox.render);
 
@@ -65,7 +80,6 @@ CT.define('app/main', [
     persist.on(function (ev) { if (ev.type !== 'status') showEvent(ev, 'live'); });
 
     // ---- toolbar: Backup indicator + Settings ----
-    var skipUnloadGuard = false;
     var backupBtn = shell.addButton('Backup', function () {
       syncLab();
       var imports = actions.importSession(persist, function () {

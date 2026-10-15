@@ -10,11 +10,11 @@ CT.define('tests/browser/canvas-smoke.test', ['app/main', 'store/storage'], func
     s.keys().filter(function (k) { return k.indexOf('ccnaTrainer:') === 0; }).forEach(function (k) { s.remove(k); });
   }
 
-  function withApp(fn) {
+  function withApp(fn, opts) {
     wipe();
     var root = document.createElement('div');
     document.body.appendChild(root);
-    var app = main.start(root);
+    var app = main.start(root, opts);
     try { fn(root); } finally {
       app.dispose();
       document.body.removeChild(root);
@@ -66,6 +66,38 @@ CT.define('tests/browser/canvas-smoke.test', ['app/main', 'store/storage'], func
           t.ok(labels.indexOf('Edge') !== -1);
           t.ok(labels.indexOf('Switch') !== -1);
         });
+      } },
+
+      { name: 'Reset device (factory) returns the console to the boot banner with default settings', run: function (t) {
+        withApp(function (root) {
+          var sink = root.querySelector('.ct-input-sink');
+          press(sink, 'Enter');
+          line(sink, 'enable');
+          line(sink, 'configure terminal');
+          line(sink, 'hostname Edge');
+          var buttons = Array.prototype.slice.call(root.querySelectorAll('.ct-tab-controls .ct-btn'));
+          buttons.filter(function (b) { return b.textContent === 'Reset device'; })[0].click();
+          var radios = root.querySelectorAll('.ct-modal input[type=radio]');
+          radios[1].checked = true;
+          radios[1].dispatchEvent(new Event('change'));
+          Array.prototype.slice.call(root.querySelectorAll('.ct-modal .ct-btn')).filter(function (b) { return b.textContent === 'Reset'; })[0].click();
+          var screen = root.querySelector('.ct-pane:not([hidden]) .ct-screen');
+          t.ok(/Press RETURN to get started!\s*$/.test(screen.textContent), 'back at the banner');
+          press(sink, 'Enter');
+          t.ok(/Router>\s*$/.test(screen.textContent), 'hostname is the default again');
+        });
+      } },
+
+      { name: 'Reset lab asks for confirmation, wipes the saved lab and reloads', run: function (t) {
+        var reloads = 0;
+        withApp(function (root) {
+          var buttons = Array.prototype.slice.call(root.querySelectorAll('.ct-tab-controls .ct-btn'));
+          buttons.filter(function (b) { return b.textContent === 'Reset lab'; })[0].click();
+          t.ok(root.querySelector('.ct-modal'), 'a confirmation dialog opened');
+          t.equal(reloads, 0, 'nothing happens until confirmed');
+          Array.prototype.slice.call(root.querySelectorAll('.ct-modal .ct-btn')).filter(function (b) { return b.textContent === 'Reset lab'; })[0].click();
+          t.equal(reloads, 1);
+        }, { reload: function () { reloads++; } });
       } },
 
       { name: 'clicking a device in the picture opens its terminal tab', run: function (t) {

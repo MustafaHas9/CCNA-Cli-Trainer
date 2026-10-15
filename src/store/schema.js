@@ -2,7 +2,7 @@
 CT.define('store/schema', ['util/hash'], function (hash) {
   'use strict';
 
-  var CURRENT_SCHEMA_VERSION = 1;
+  var CURRENT_SCHEMA_VERSION = 2;
   var PREFIX = 'ccnaTrainer:';
 
   // short name -> storage key

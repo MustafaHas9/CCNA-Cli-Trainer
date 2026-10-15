@@ -1,10 +1,11 @@
-// src/ui/views/sandbox-view.js — the lab sandbox: topology picture on top, one terminal tab per device below. [P1-14, P2-06]
+// src/ui/views/sandbox-view.js — the lab sandbox: topology picture on top, one terminal tab per device below. [P1-14, P2-06, P2-10]
 CT.define('ui/views/sandbox-view', [
-  'ui/dom', 'ui/terminal/terminal-view', 'ui/terminal/keymap', 'ui/canvas/topology-view'
-], function (dom, terminalView, keymap, topologyView) {
+  'ui/dom', 'ui/terminal/terminal-view', 'ui/terminal/keymap', 'ui/canvas/topology-view', 'ui/dialogs/reset-dialog'
+], function (dom, terminalView, keymap, topologyView, resetDialog) {
   'use strict';
 
-  // opts: { terminals: [{ id, title(): string, session }], snapshot(): topology snapshot (ui/canvas/topology-view) }
+  // opts: { terminals: [{ id, title(): string, session }], snapshot(): topology snapshot (ui/canvas/topology-view),
+  //         onResetDevice(id, factory), onResetLab() }
   function mount(shell, opts) {
     var root = dom.h('div', { className: 'ct-sandbox' });
     var canvasHost = dom.h('div', { className: 'ct-canvas-host' });
@@ -75,6 +76,20 @@ CT.define('ui/views/sandbox-view', [
       t.session.attach();
       entries[t.id].seen = t.session.committedText().length;
     });
+
+    var controls = dom.h('div', { className: 'ct-tab-controls' });
+    var resetDevice = dom.h('button', { className: 'ct-btn', type: 'button' }, 'Reset device');
+    var resetLab = dom.h('button', { className: 'ct-btn', type: 'button' }, 'Reset lab');
+    resetDevice.addEventListener('click', function () {
+      var id = activeId;
+      resetDialog.openDevice(shell.overlayHost, { title: entries[id].label.textContent, onConfirm: function (factory) { opts.onResetDevice(id, factory); render(); entries[id].view.focus(); } });
+    });
+    resetLab.addEventListener('click', function () {
+      resetDialog.openLab(shell.overlayHost, { onConfirm: function () { opts.onResetLab(); } });
+    });
+    controls.appendChild(resetDevice);
+    controls.appendChild(resetLab);
+    tabBar.appendChild(controls);
 
     shell.onAbort(function () {
       if (!activeId) return;

@@ -180,6 +180,18 @@ CT.define('engine/session', [
       state.pendingReturn = true;
     }
 
+    // Back to the boot banner, as if the device had just been reloaded: any running job is cut short and the
+    // session waits for RETURN (used by the sandbox's Reset device).
+    function reboot() {
+      if (state.activeJob && state.activeJob.active()) state.activeJob.interrupt();
+      state.awaiting = null;
+      state.paging = null;
+      state.pendingMessages = [];
+      state.editor = editorLib.clear();
+      write('\n\nPress RETURN to get started!\n');
+      awaitReturnAfterBoot();
+    }
+
     // Used by "reload" (ARCHITECTURE §4.5 step 6): the command prints its own "Press RETURN to
     // get started!" via ctx.out, then calls this instead of ending the session outright, so the
     // next Enter goes through resumeAfterReturn() (console login rules included) rather than an
@@ -548,6 +560,7 @@ CT.define('engine/session', [
     return {
       attach: attach,
       deliver: deliver,
+      reboot: reboot,
       screen: screen,
       committedText: committedText,
       editorState: editorState,

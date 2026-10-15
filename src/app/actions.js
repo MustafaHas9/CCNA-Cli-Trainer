@@ -65,6 +65,13 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
     };
   }
 
+  // Reset one device: "reload" keeps its startup config, "factory" erases it first. Its console returns to the boot banner.
+  function resetDevice(parts, session, factory) {
+    if (factory) parts.lab.eraseStartup();
+    parts.lab.reload();
+    session.reboot();
+  }
+
   // What the topology picture draws: positions, live hostnames and a light colour per cable end.
   function topologySnapshot(lab) {
     var derived = derive.deriveLab(lab);
@@ -111,7 +118,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
 
   return {
     applySettings: applySettings, captureLab: captureLab, restoreLab: restoreLab, watchLab: watchLab,
-    topologySnapshot: topologySnapshot,
+    topologySnapshot: topologySnapshot, resetDevice: resetDevice,
     prepareExport: prepareExport, importSession: importSession
   };
 });

@@ -54,3 +54,9 @@
 }
 .ct-pane { height: 100%; }
 .ct-pane[hidden] { display: none; }
+.ct-tab-controls {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+  padding-bottom: 4px;
+}

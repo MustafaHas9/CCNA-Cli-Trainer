@@ -1,5 +1,5 @@
 // tests/unit/store-persist.test.js — persist: round-trip, quarantine, memory mode, quota, migrations, autosave (P1-15). [P1-15]
-CT.define('tests/unit/store-persist.test', ['store/persist', 'store/storage', 'store/schema', 'store/migrations/001-initial'], function (persist, storage, schema, mig001) {
+CT.define('tests/unit/store-persist.test', ['store/persist', 'store/storage', 'store/schema', 'store/migrations/001-initial', 'store/migrations/002-multi-device'], function (persist, storage, schema, mig001, mig002) {
   'use strict';
 
   function fakeBackend(opts) {
@@ -58,7 +58,7 @@ CT.define('tests/unit/store-persist.test', ['store/persist', 'store/storage', 's
         t.deepEqual(res.events, []);
         t.equal(c.p.get('labSandbox').devices[0].runningText, 'hostname Lab');
         t.equal(c.p.get('settings').fontSize, 18);
-        t.equal(c.p.get('meta').schemaVersion, 1);
+        t.equal(c.p.get('meta').schemaVersion, schema.CURRENT_SCHEMA_VERSION);
       } },
 
       { name: 'a checksum mismatch quarantines the key, restores defaults and reports a banner event', run: function (t) {
@@ -119,22 +119,23 @@ CT.define('tests/unit/store-persist.test', ['store/persist', 'store/storage', 's
         t.equal(a.p.get('labSandbox').big.length, 6, 'the app keeps running in memory');
       } },
 
-      { name: 'a v1 fixture is upgraded by a fake 002 migration', run: function (t) {
+      { name: 'a v1 fixture is upgraded through the real migrations and a later fake one', run: function (t) {
         var b = fakeBackend();
-        var a = rig(b);
+        var a = rig(b, { currentVersion: 1, migrations: [mig001] });
         a.p.load();
         withSetting(a.p, 'fontSize', 20);
         a.p.flush();
+        t.equal(schema.unwrap(b.map[schema.KEYS.meta]).data.schemaVersion, 1, 'the fixture really is version 1');
 
-        var m002 = { from: 1, to: 2, migrate: function (all) { all.settings.tabWidth = 8; all.progress.upgraded = true; return all; } };
-        var c = rig(b, { migrations: [mig001, m002], currentVersion: 2 });
+        var m003 = { from: 2, to: 3, migrate: function (all) { all.settings.tabWidth = 8; all.progress.upgraded = true; return all; } };
+        var c = rig(b, { migrations: [mig001, mig002, m003], currentVersion: 3 });
         var res = c.p.load();
-        t.ok(res.events.some(function (e) { return e.type === 'migrated' && e.from === 1 && e.to === 2; }));
+        t.ok(res.events.some(function (e) { return e.type === 'migrated' && e.from === 1 && e.to === 3; }));
         t.equal(c.p.get('settings').tabWidth, 8);
         t.equal(c.p.get('settings').fontSize, 20, 'existing values survive');
-        t.equal(c.p.get('meta').schemaVersion, 2);
+        t.equal(c.p.get('meta').schemaVersion, 3);
         c.p.flush();
-        t.equal(schema.unwrap(b.map[schema.KEYS.meta]).data.schemaVersion, 2);
+        t.equal(schema.unwrap(b.map[schema.KEYS.meta]).data.schemaVersion, 3);
       } },
 
       { name: 'data from a newer schema is refused, never overwritten', run: function (t) {

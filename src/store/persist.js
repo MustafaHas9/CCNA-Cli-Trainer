@@ -1,5 +1,5 @@
 // src/store/persist.js — load/migrate/autosave/quarantine/quota handling over store/storage (ARCH §7.3). [P1-15]
-CT.define('store/persist', ['store/schema', 'store/migrations/001-initial', 'util/hash'], function (schema, mig001, hash) {
+CT.define('store/persist', ['store/schema', 'store/migrations/001-initial', 'store/migrations/002-multi-device', 'util/hash'], function (schema, mig001, mig002, hash) {
   'use strict';
 
   var DAY_MS = 86400000;
@@ -13,7 +13,7 @@ CT.define('store/persist', ['store/schema', 'store/migrations/001-initial', 'uti
       set: function (fn, ms) { return setTimeout(fn, ms); },
       clear: function (id) { clearTimeout(id); }
     };
-    var migrations = opts.migrations || [mig001];
+    var migrations = opts.migrations || [mig001, mig002];
     var currentVersion = opts.currentVersion || schema.CURRENT_SCHEMA_VERSION;
     var debounceMs = opts.debounceMs === undefined ? 500 : opts.debounceMs;
 

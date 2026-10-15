@@ -80,7 +80,8 @@ function main() {
           errors.push(`${rp}:${i + 1}: time/random API "${line.match(pattern)[0]}" used outside sim/clock, util/hash, util/time or store/`);
         }
       }
-      if (!rp.startsWith('src/content/')) {
+      // Migrations describe a historical save's exact shape, so they may name its devices (like content/ presets).
+      if (!rp.startsWith('src/content/') && !rp.startsWith('src/store/migrations/')) {
         for (const pattern of ROLE_LITERALS) {
           if (pattern.test(line)) errors.push(`${rp}:${i + 1}: hardcoded role/device-id literal outside src/content/`);
         }
