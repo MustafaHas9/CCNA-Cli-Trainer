@@ -2,7 +2,7 @@
 CT.define('app/version', [], function () {
   'use strict';
   return {
-    version: '0.1.0-dev',
+    version: '0.1.0',
     phase: 'Phase 1 - CLI engine on a single router'
   };
 });

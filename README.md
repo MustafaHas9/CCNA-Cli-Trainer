@@ -5,7 +5,7 @@ course. The build is one `.html` file you open in Microsoft Edge: no install, no
 
 ## Status
 
-Early development (version 0.1.0-dev). What works today:
+Early release (version 0.1.0). What works today:
 
 - A Packet Tracer–style CLI on a single Cisco 2911 router: `?` help, Tab completion, abbreviations, error carets,
   `--More--` paging, console messages, running vs startup config, `copy`/`write`/`erase`/`reload`, interfaces,
