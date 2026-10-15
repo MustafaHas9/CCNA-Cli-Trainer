@@ -2,14 +2,13 @@
 CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons'], function (dom, icons) {
   'use strict';
 
-  var WIDTH = 740;
-  var HEIGHT = 360;
+  var PAD = { left: 110, right: 110, top: 60, bottom: 75 }; // room for port labels above and the hostname below
   var LABEL_PULL = 56; // how far from a device centre a port label sits along its cable
 
   // snapshot: { devices: [{ id, label, kind, x, y }],
   //             links: [{ id, a: { device, port, light }, b: { ... } }] }   light: 'up' | 'down' | 'admin'
   function create(host, handlers) {
-    var svg = icons.el('svg', { viewBox: '0 0 ' + WIDTH + ' ' + HEIGHT, class: 'ct-topology', role: 'img', 'aria-label': 'Network topology' });
+    var svg = icons.el('svg', { class: 'ct-topology', role: 'img', 'aria-label': 'Network topology' });
     host.appendChild(svg);
     var activeId = null;
 
@@ -49,8 +48,20 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons'], function (do
       return g;
     }
 
+    // Frame the devices with some margin so the picture fills the panel whatever the layout coordinates are.
+    function frame(snapshot) {
+      var xs = snapshot.devices.map(function (d) { return d.x; });
+      var ys = snapshot.devices.map(function (d) { return d.y; });
+      var x0 = Math.min.apply(null, xs) - PAD.left;
+      var y0 = Math.min.apply(null, ys) - PAD.top;
+      var w = Math.max(Math.max.apply(null, xs) + PAD.right - x0, 300);
+      var h = Math.max.apply(null, ys) + PAD.bottom - y0;
+      svg.setAttribute('viewBox', x0 + ' ' + y0 + ' ' + w + ' ' + h);
+    }
+
     function render(snapshot) {
       dom.clear(svg);
+      frame(snapshot);
       snapshot.links.forEach(function (l) { svg.appendChild(drawLink(snapshot, l)); });
       snapshot.devices.forEach(function (d) { svg.appendChild(drawDevice(d)); });
     }

@@ -5,17 +5,21 @@ course. The build is one `.html` file you open in Microsoft Edge: no install, no
 
 ## Status
 
-Early release (version 0.2.0). What works today:
+Release candidate (version 1.0.0-rc.1). What works today:
 
-- A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab completion, abbreviations, error carets,
-  `--More--` paging, console messages, running vs startup config, `copy`/`write`/`erase`/`reload`, interfaces,
-  `enable secret`, line passwords, `show` commands.
+- A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
+  completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
+  `copy`/`write`/`erase`/`reload`, interfaces and `interface range`, SVIs and `ip default-gateway`, passwords and
+  lines, and the usual `show` commands.
+- The lab behaves like a network: link up/down with speed and duplex negotiation (and mismatch errors), console
+  messages on both devices, CDP, ping and ARP, and the switch's MAC address table.
+- A topology picture with live link lights and one terminal per device.
+- **Challenges:** 47 configuration, troubleshooting and command-recall tasks for course Days 4, 6, 8 and 9, each with
+  hints, automatic checking, a solution and an explanation. A spaced-repetition review queue and a Progress tab track
+  what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-- A topology picture with live link lights, one terminal per device, link up/down with speed and duplex
-  negotiation, console messages across both devices, `interface range`, and `show interfaces status`.
-
-Not built yet: CDP, ping/ARP, MAC table, and the challenge mode with hints and spaced-repetition review.
+Not built yet: routing, VLANs and later course days.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or
 protocols. Output follows Packet Tracer / IOS 15.x as closely as practical, but is not guaranteed identical.

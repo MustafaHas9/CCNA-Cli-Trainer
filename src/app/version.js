@@ -2,7 +2,7 @@
 CT.define('app/version', [], function () {
   'use strict';
   return {
-    version: '0.2.0',
-    phase: 'Phase 2 - router + switch lab'
+    version: '1.0.0-rc.1',
+    phase: 'Phase 3 - challenges and review'
   };
 });
