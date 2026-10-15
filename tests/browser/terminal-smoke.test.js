@@ -45,7 +45,7 @@ CT.define('tests/browser/terminal-smoke.test', ['app/main'], function (main) {
           type(sink, 'enable');
           sink.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
 
-          var text = root.textContent;
+          var text = root.querySelector('.ct-pane:not([hidden]) .ct-screen').textContent;
           t.ok(text.indexOf('enable^C') !== -1, 'the aborted line is echoed with ^C');
           t.ok(/Router>\s*$/.test(text), 'a fresh "Router>" prompt follows');
         } finally {

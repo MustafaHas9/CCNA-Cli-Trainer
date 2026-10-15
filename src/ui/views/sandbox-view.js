@@ -1,4 +1,4 @@
-// src/ui/views/sandbox-view.js — the lab sandbox: topology picture on top, one terminal tab per device below. [P1-14, P2-06, P2-10]
+// src/ui/views/sandbox-view.js — the lab sandbox: topology picture on top, one terminal tab per device below. [P1-14, P2-06, P2-10, P3-05]
 CT.define('ui/views/sandbox-view', [
   'ui/dom', 'ui/terminal/terminal-view', 'ui/terminal/keymap', 'ui/canvas/topology-view', 'ui/dialogs/reset-dialog'
 ], function (dom, terminalView, keymap, topologyView, resetDialog) {
@@ -89,7 +89,7 @@ CT.define('ui/views/sandbox-view', [
     });
     controls.appendChild(resetDevice);
     controls.appendChild(resetLab);
-    tabBar.appendChild(controls);
+    if (opts.showResets !== false) tabBar.appendChild(controls);
 
     shell.onAbort(function () {
       if (!activeId) return;
@@ -101,7 +101,7 @@ CT.define('ui/views/sandbox-view', [
     // Keys only reach a session through its hidden sink, so a click anywhere else on the page (or returning to
     // the tab) hands focus back — except while text is selected to copy, or a dialog is open.
     function refocus() {
-      if (!activeId || document.querySelector('.ct-modal-overlay')) return;
+      if (!activeId || !root.getClientRects().length || document.querySelector('.ct-modal-overlay')) return;
       if (window.getSelection && String(window.getSelection()).length > 0) return;
       entries[activeId].view.focus();
     }
@@ -110,7 +110,14 @@ CT.define('ui/views/sandbox-view', [
 
     activate(opts.terminals[0].id);
 
-    return { render: render, activate: activate };
+    // Removes the page-level listeners and the view itself (used when a challenge lab is replaced).
+    function destroy() {
+      document.removeEventListener('click', refocus);
+      window.removeEventListener('focus', refocus);
+      if (root.parentNode) root.parentNode.removeChild(root);
+    }
+
+    return { render: render, activate: activate, destroy: destroy, focus: function () { if (activeId) entries[activeId].view.focus(); } };
   }
 
   return { mount: mount };

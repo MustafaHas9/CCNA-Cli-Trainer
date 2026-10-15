@@ -1,4 +1,4 @@
-// src/ui/app-shell.js — page chrome: toolbar (Abort, Keys popover) around a content area. [P1-14, P1-15]
+// src/ui/app-shell.js — page chrome: toolbar (Abort, Keys popover) around a content area. [P1-14, P1-15, P3-05]
 CT.define('ui/app-shell', ['ui/dom'], function (dom) {
   'use strict';
 
@@ -50,7 +50,9 @@ CT.define('ui/app-shell', ['ui/dom'], function (dom) {
     abortBtn.hidden = true;
     var keysPopover = buildKeysPopover();
 
+    var navAnchor = dom.h('span', { className: 'ct-nav-anchor' });
     toolbar.appendChild(title);
+    toolbar.appendChild(navAnchor);
     toolbar.appendChild(keysBtn);
     toolbar.appendChild(abortBtn);
 
@@ -74,6 +76,13 @@ CT.define('ui/app-shell', ['ui/dom'], function (dom) {
         b.addEventListener('click', onClick);
         toolbar.insertBefore(b, keysBtn);
         return b;
+      },
+      // A navigation tab right after the title; returns { button, setActive(bool) }.
+      addNav: function (label, onClick) {
+        var b = dom.h('button', { className: 'ct-btn ct-nav', type: 'button' }, label);
+        b.addEventListener('click', onClick);
+        toolbar.insertBefore(b, navAnchor);
+        return { button: b, setActive: function (on) { b.className = 'ct-btn ct-nav' + (on ? ' ct-nav-active' : ''); } };
       },
       setAbortVisible: function (visible) { abortBtn.hidden = !visible; },
       onAbort: function (fn) { abortBtn.addEventListener('click', fn); }

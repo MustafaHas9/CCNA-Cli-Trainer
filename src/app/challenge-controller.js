@@ -48,7 +48,7 @@ CT.define('app/challenge-controller', [
       leave();
       var parts = build(challenge);
       current = {
-        challenge: challenge, attempt: engine.start(challenge, opts.now()), runtime: parts.runtime, view: parts.view,
+        challenge: challenge, attempt: engine.start(challenge, opts.now()), runtime: parts.runtime, view: parts.view, lab: parts.inst.lab,
         lastCheck: null, hints: [], solution: null
       };
       return current;
@@ -86,6 +86,7 @@ CT.define('app/challenge-controller', [
       var parts = build(current.challenge);
       current.runtime = parts.runtime;
       current.view = parts.view;
+      current.lab = parts.inst.lab;
       current.lastCheck = null;
     }
 

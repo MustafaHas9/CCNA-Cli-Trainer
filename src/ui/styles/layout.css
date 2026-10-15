@@ -19,7 +19,14 @@
 }
 .ct-title {
   font-weight: bold;
+  margin-right: 12px;
+}
+.ct-nav-anchor {
   margin-right: auto;
+}
+.ct-nav-active {
+  background: #0e639c;
+  border-color: #1177bb;
 }
 .ct-btn {
   background: #3c3c3c;

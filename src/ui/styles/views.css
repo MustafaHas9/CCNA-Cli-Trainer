@@ -63,3 +63,50 @@
 .ct-preview p { margin: 2px 0; }
 .ct-status { margin: 10px 0 0 0; color: #b5e8a8; min-height: 1em; }
 .ct-status-error { color: #ff9b9b; }
+
+/* ---- challenge list and detail (P3-05) ---- */
+.ct-view[hidden] { display: none; }
+.ct-view { height: 100%; }
+.ct-challenge-list { height: 100%; overflow-y: auto; }
+.ct-filters { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.ct-filter { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ct-filter select {
+  background: #3c3c3c; color: #e6e6e6; border: 1px solid #5a5a5a; border-radius: 3px; padding: 3px 6px; font-family: inherit;
+}
+.ct-cards { display: flex; flex-direction: column; gap: 6px; }
+.ct-card {
+  display: flex; align-items: center; gap: 10px; text-align: left; width: 100%;
+  background: #2d2d30; color: #e6e6e6; border: 1px solid #3c3c3c; border-radius: 4px; padding: 8px 12px;
+  font-family: inherit; font-size: 14px; cursor: pointer;
+}
+.ct-card:hover { background: #37373d; }
+.ct-card-title { flex: 1 1 auto; }
+.ct-card-diff { color: #f0b429; letter-spacing: 1px; }
+.ct-badge { font-size: 11px; padding: 2px 6px; border-radius: 3px; background: #3c3c3c; color: #cccccc; }
+.ct-badge-day { background: #264f78; color: #d6ebff; }
+.ct-badge-config { background: #2d4a3a; }
+.ct-badge-troubleshoot { background: #5a3a1d; }
+.ct-badge-recall { background: #3d2d5a; }
+.ct-status-passed { background: #2d5a2d; color: #c8f0c8; }
+.ct-status-mastered { background: #6b5a14; color: #fff1c2; }
+.ct-status-due { background: #7a2525; color: #ffd6d6; }
+.ct-challenge { height: 100%; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
+.ct-challenge-head { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; }
+.ct-challenge-title { margin: 0; font-size: 18px; }
+.ct-challenge-badges { display: flex; align-items: center; gap: 6px; }
+.ct-task { margin: 8px 0; max-width: 90ch; line-height: 1.4; }
+.ct-challenge-actions { display: flex; gap: 8px; margin-bottom: 8px; flex: 0 0 auto; }
+.ct-btn:disabled { opacity: 0.45; cursor: default; }
+.ct-hint { margin: 2px 0; color: #f0d890; }
+.ct-results { list-style: none; padding: 0; margin: 6px 0; }
+.ct-check-pass { color: #8fdc8f; }
+.ct-check-fail { color: #ff9b9b; }
+.ct-check-mark { font-weight: bold; }
+.ct-outcome { margin: 6px 0; padding: 8px 12px; border: 1px solid #3c3c3c; border-radius: 4px; }
+.ct-outcome:empty { display: none; }
+.ct-outcome h3 { margin: 0 0 6px 0; }
+.ct-pass { color: #8fdc8f; }
+.ct-gaveup { color: #f0b429; }
+.ct-solution-role { color: #9cdcfe; font-size: 12px; margin-top: 6px; }
+.ct-solution { margin: 2px 0; padding: 6px 8px; background: #1e1e1e; border: 1px solid #3c3c3c; white-space: pre-wrap; }
+.ct-challenge-lab { flex: 1 1 auto; min-height: 340px; margin-top: 8px; }

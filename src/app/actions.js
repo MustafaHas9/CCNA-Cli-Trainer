@@ -1,4 +1,4 @@
-// src/app/actions.js — the few mutations and view-models app/main.js's composition root uses. [P1-14, P1-15, P2-06]
+// src/app/actions.js — the few mutations and view-models app/main.js's composition root uses. [P1-14, P1-15, P2-06, P3-05]
 // App actions (ARCHITECTURE §5.2): distinct from command handlers, which mutate ctx.config instead.
 CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'store/backup', 'sim/derive', 'model/ifname'], function (runningConfig, configLoader, backup, derive, ifname) {
   'use strict';
@@ -88,6 +88,20 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
     };
   }
 
+  // ---- challenge history ----
+  // Adds a finished attempt to the saved history (newest 500 kept).
+  function recordAttempt(persist, attempt) {
+    var attempts = persist.get('history').attempts.concat([JSON.parse(JSON.stringify(attempt))]);
+    if (attempts.length > 500) attempts = attempts.slice(attempts.length - 500);
+    persist.set('history', { attempts: attempts });
+  }
+
+  // 'New' until attempted; 'Passed' once any attempt passed. (P3-06 refines this with the review schedule.)
+  function challengeStatus(persist, id) {
+    var passed = persist.get('history').attempts.some(function (a) { return a.challengeId === id && a.outcome === 'pass'; });
+    return passed ? 'Passed' : 'New';
+  }
+
   // ---- backup glue ----
   function prepareExport(persist, appVersion, now) {
     var file = backup.exportObject(persist.snapshot(), { appVersion: appVersion, installId: persist.installId(), now: now });
@@ -118,7 +132,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
 
   return {
     applySettings: applySettings, captureLab: captureLab, restoreLab: restoreLab, watchLab: watchLab,
-    topologySnapshot: topologySnapshot, resetDevice: resetDevice,
+    topologySnapshot: topologySnapshot, resetDevice: resetDevice, recordAttempt: recordAttempt, challengeStatus: challengeStatus,
     prepareExport: prepareExport, importSession: importSession
   };
 });

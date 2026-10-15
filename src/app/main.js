@@ -3,9 +3,10 @@ CT.define('app/main', [
   'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
   'model/lab', 'content/presets/r1-sw1', 'devices/cisco-2911', 'devices/cisco-2960',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
-  'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog'
+  'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog',
+  'app/challenge-env', 'app/challenge-area', 'ui/dom'
 ], function (plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960,
-  session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog) {
+  session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, challengeEnv, challengeArea, dom) {
   'use strict';
 
   function bannerFor(ev) {
@@ -53,7 +54,25 @@ CT.define('app/main', [
 
     var shell = appShell.create(root);
     var skipUnloadGuard = false;
-    var sandbox = sandboxView.mount(shell, {
+    var hosts = {
+      sandbox: dom.h('div', { className: 'ct-view' }),
+      challenges: dom.h('div', { className: 'ct-view' }),
+      challenge: dom.h('div', { className: 'ct-view' })
+    };
+    Object.keys(hosts).forEach(function (k) { shell.content.appendChild(hosts[k]); });
+    var currentView = 'sandbox';
+    var navs = {};
+    function showView(name) {
+      currentView = name;
+      Object.keys(hosts).forEach(function (k) { hosts[k].hidden = k !== name; });
+      navs.sandbox.setActive(name === 'sandbox');
+      navs.challenges.setActive(name === 'challenges' || name === 'challenge');
+      if (name === 'sandbox') sandbox.focus();
+      if (name === 'challenge') area.focus();
+      if (name !== 'sandbox' && name !== 'challenge') shell.setAbortVisible(false);
+    }
+
+    var sandbox = sandboxView.mount({ content: hosts.sandbox, overlayHost: shell.overlayHost, setAbortVisible: shell.setAbortVisible, onAbort: shell.onAbort }, {
       terminals: sessions,
       snapshot: function () { return actions.topologySnapshot(lab); },
       onResetDevice: function (id, factory) {
@@ -68,7 +87,23 @@ CT.define('app/main', [
       }
     });
     // Messages from the other device arrive on timers, not keystrokes, so the screens refresh on a short tick.
-    var refreshId = clock.scheduleRepeating(250, sandbox.render);
+    var area = challengeArea.create({
+      shell: shell, listHost: hosts.challenges, detailHost: hosts.challenge, env: challengeEnv.collect(), clock: clock,
+      state: state, persist: persist, showView: showView
+    });
+    navs.sandbox = shell.addNav('Sandbox', function () { showView('sandbox'); });
+    navs.challenges = shell.addNav('Challenges', function () {
+      if (currentView === 'challenge') { showView('challenge'); return; }
+      area.renderList();
+      showView('challenges');
+    });
+    shell.onAbort(function () { if (currentView === 'challenge') area.abort(); });
+    showView('sandbox');
+
+    var refreshId = clock.scheduleRepeating(250, function () {
+      if (currentView === 'sandbox') sandbox.render();
+      else if (currentView === 'challenge') area.tick();
+    });
 
     // ---- banners ----
     var banners = bannersLib.create(shell.bannerHost);
