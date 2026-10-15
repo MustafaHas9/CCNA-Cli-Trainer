@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/mac-table', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, macTable, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -81,6 +81,11 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
       });
       trackMismatch(next);
       trackProtocol(next);
+      // A link coming up is heard by CDP right after its line protocol, so switches learn the peer's MAC then.
+      var newlyUp = Object.keys(lab.devices).some(function (id) {
+        return Object.keys(next[id]).some(function (port) { return next[id][port].protocol === 'up' && prev[id][port].protocol !== 'up'; });
+      });
+      if (newlyUp && clock) clock.schedule(LINEPROTO_UP_DELAY_MS, function () { macTable.learnFromCdp(lab, derive.deriveLab(lab), now()); });
       prev = next;
     }
 
@@ -100,8 +105,12 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
             arp.learn(lab.devices[plan.target.device], plan.source.ip, plan.source.mac, plan.target.iface, now());
           }
           plan.dupAddr.forEach(function (d) { later(d.deviceId, d.text, 0); });
+          macTable.learnFromPing(lab, derive.deriveLab(lab), plan, now());
         },
         arpTable: function () { return arp.table(device, now()); },
+        // The switch's dynamic MAC table: [{ vlan, mac, port, learnedAt }].
+        macTable: function () { return macTable.entries(device, now()); },
+        clearMac: function (filter) { macTable.clear(device, filter); },
         // CDP neighbours visible from this device (sim/cdp.js).
         cdpNeighbors: function () { return cdp.neighbors(lab, derive.deriveLab(lab), id, now(), protocolUpAt); },
         // Mismatch error counters for a port: { runts, crc, inputErrors, collisions, lateCollision }.
@@ -128,6 +137,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         reload: function () {
           device.runtime.state = 'booting';
           device.runtime.arp = [];
+          device.runtime.macTable = [];
           device.running = modelConfig.createDefaultTree(device.profile);
           // 'all-up': a saved config omits "shutdown" for ports that were up, so absence means up (ARCH §5.4).
           if (device.startupText) configLoader.replay(device, device.startupText, registry, { baseline: 'all-up' });
@@ -148,7 +158,9 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
     // Every CDP interval, each end of a duplex-mismatched cable with CDP on at both ends logs it (ARCH §9.2 rule 7).
     if (clock) {
       clock.scheduleRepeating(CDP_TICK_MS, function () {
-        cdp.mismatchReports(lab, derive.deriveLab(lab)).forEach(function (r) {
+        var derived = derive.deriveLab(lab);
+        macTable.learnFromCdp(lab, derived, now());
+        cdp.mismatchReports(lab, derived).forEach(function (r) {
           later(r.deviceId, syslog.duplexMismatch(r.port, r.localHalf, r.peerHost, r.peerPort, r.peerHalf), 0);
         });
       });
