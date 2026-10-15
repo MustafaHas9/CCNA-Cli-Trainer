@@ -35,6 +35,8 @@ CT.define('engine/session', [
       awaiting: null,
       paging: null,
       pendingMessages: [],
+      tailLen: 0,
+      tailEnd: -1,
       activeJob: null,
       idleTimerId: null
     };
@@ -120,15 +122,39 @@ CT.define('engine/session', [
       if (burst.length) flushBurst(burst, 0);
     }
 
+    // The "\n<prompt>" that closes a burst. Remembered so a message arriving right after can slot in
+    // before it, keeping one contiguous burst (IOS-BEHAVIOR §11.2).
+    function writeTail() {
+      var tail = '\n' + promptText();
+      write(tail);
+      state.tailLen = tail.length;
+      state.tailEnd = state.screenText.length;
+    }
+
     function flushBurst(list, idx) {
       if (idx >= list.length) {
-        clock.schedule(0, function () { write('\n' + promptText()); });
+        clock.schedule(0, writeTail);
         return;
       }
       clock.schedule(0, function () {
         write('\n' + list[idx] + '\n');
         flushBurst(list, idx + 1);
       });
+    }
+
+    // A console message from outside this session's own command (a peer's link change, a finished boot).
+    // Busy sessions (paging, a prompt awaiting an answer, a running job) hold it until that ends.
+    function deliver(text) {
+      if (state.pendingReturn) { write('\n' + text + '\n'); return; }
+      if (state.paging || state.awaiting || (state.activeJob && state.activeJob.active())) {
+        state.pendingMessages.push(text);
+        return;
+      }
+      if (state.tailEnd === state.screenText.length) {
+        state.screenText = state.screenText.slice(0, state.screenText.length - state.tailLen);
+      }
+      write('\n' + text + '\n');
+      writeTail();
     }
 
     // ---- attach / end session ----
@@ -520,6 +546,7 @@ CT.define('engine/session', [
 
     return {
       attach: attach,
+      deliver: deliver,
       screen: screen,
       committedText: committedText,
       editorState: editorState,

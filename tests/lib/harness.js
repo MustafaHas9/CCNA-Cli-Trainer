@@ -34,6 +34,7 @@ CT.define('tests/lib/harness', ['app/plugins', 'model/lab', 'engine/session', 's
     var registry = plugins.collect();
     var clock = clockLib.createVirtualClock(0);
     var sessions = {};
+    var labCtrl = null;
 
     function deviceOf(role) { return labLib.deviceByRole(theLab, role); }
 
@@ -43,11 +44,13 @@ CT.define('tests/lib/harness', ['app/plugins', 'model/lab', 'engine/session', 's
         if (!device) throw new Error('harness: unknown device role "' + role + '"');
         var sessionOpts = { device: device, registry: registry, clock: clock, deviceKind: device.profile.kind, lab: null };
         if (hasModule('app/lab-controller')) {
-          var controller = CT.require('app/lab-controller').create(device, registry);
-          sessionOpts.lab = controller.lab;
-          sessionOpts.hooks = controller.hooks;
+          if (!labCtrl) labCtrl = CT.require('app/lab-controller').createLab(theLab, registry, clock);
+          var parts = labCtrl.forDevice(device.id);
+          sessionOpts.lab = parts.lab;
+          sessionOpts.hooks = parts.hooks;
         }
         var s = session.create(sessionOpts);
+        if (labCtrl) labCtrl.attach(device.id, s);
         if (opts.settings) {
           Object.keys(opts.settings).forEach(function (k) { s.setSetting(k, opts.settings[k]); });
         }
@@ -70,7 +73,8 @@ CT.define('tests/lib/harness', ['app/plugins', 'model/lab', 'engine/session', 's
       });
     }
 
-    function run() { clock.runUntilIdle(10 * 60 * 1000); }
+    // Only work due right now: delayed events (e.g. LINEPROTO +1000 ms) wait for an explicit advance().
+    function run() { clock.runUntilIdle(0); }
     function advance(ms) { clock.advance(ms); }
 
     function open(role) {
