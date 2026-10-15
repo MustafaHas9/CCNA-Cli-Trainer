@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -15,6 +15,23 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'engine/running-con
     var sessions = {};
 
     function specsList() { return Object.keys(registry.specsById).map(function (id) { return registry.specsById[id]; }); }
+
+    function now() { return clock ? clock.now() : 0; }
+
+    // Remember when each port's duplex mismatch began, so its error counters can grow with time.
+    function trackMismatch(next) {
+      Object.keys(lab.devices).forEach(function (id) {
+        var counters = lab.devices[id].runtime.counters;
+        Object.keys(next[id]).forEach(function (port) {
+          var c = counters[port] || (counters[port] = {});
+          if (next[id][port].mismatch && c.mismatchSince == null) c.mismatchSince = now();
+          if (!next[id][port].mismatch && c.mismatchSince != null) {
+            c.accruedMs = (c.accruedMs || 0) + now() - c.mismatchSince;
+            c.mismatchSince = null;
+          }
+        });
+      });
+    }
 
     function later(id, text, delayMs) {
       if (!clock || !sessions[id]) return;
@@ -33,6 +50,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'engine/running-con
           else later(id, e.text, e.delayMs);
         });
       });
+      trackMismatch(next);
       prev = next;
     }
 
@@ -44,6 +62,13 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'engine/running-con
         renderRunning: function () { return runningConfig.render(device.profile, device.running, specsList()); },
         derived: function () { return derive.deriveLab(lab)[id]; },
         iface: function (name) { return derive.deriveLab(lab)[id][name]; },
+        // Mismatch error counters for a port: { runts, crc, inputErrors, collisions, lateCollision }.
+        counters: function (name) {
+          var c = device.runtime.counters[name] || {};
+          var elapsed = (c.accruedMs || 0) + (c.mismatchSince != null ? now() - c.mismatchSince : 0);
+          var oper = derive.deriveLab(lab)[id][name].oper;
+          return linkState.mismatchCounters(oper ? oper.duplex : 'full', elapsed);
+        },
 
         // NVRAM (ARCHITECTURE §5.4, §15): startupText is stored and replayed as plain text, never re-rendered.
         isModified: function () { return device.startupText !== renderedBody(); },

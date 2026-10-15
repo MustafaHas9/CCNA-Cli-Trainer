@@ -80,7 +80,7 @@ Router(config-if)#`
           match: 'tail',
           expect: `
 Router(config)#interface g0/3
-                         ^
+                            ^
 % Invalid input detected at '^' marker.
 
 Router(config)#`

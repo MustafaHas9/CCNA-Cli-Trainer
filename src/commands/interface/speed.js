@@ -3,7 +3,7 @@ CT.define('commands/interface/speed', ['model/config'], function (modelConfig) {
   'use strict';
   return {
     id: 'if.speed',
-    modes: ['config-if'],
+    modes: ['config-if', 'config-if-range'],
     scope: { ifKinds: ['routed', 'l2'] },
     altScope: { '1000': { ifKinds: ['routed', 'l2'], ifSpeeds: [1000] } },
     syntax: 'speed {10|100|1000|auto}:speed',

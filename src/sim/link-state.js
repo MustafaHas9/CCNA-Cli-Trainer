@@ -1,4 +1,4 @@
-// src/sim/link-state.js — pure speed/duplex negotiation for one cable between two ports (ARCH §9.2). [P2-03]
+// src/sim/link-state.js — pure speed/duplex negotiation for one cable between two ports (ARCH §9.2). [P2-03, P2-05]
 CT.define('sim/link-state', [], function () {
   'use strict';
 
@@ -48,5 +48,15 @@ CT.define('sim/link-state', [], function () {
     };
   }
 
-  return { resolve: resolve, autoneg: autoneg };
+  // Error counters from a duplex mismatch, per whole simulated minute (ARCH §9.2 rule 7): the half-duplex side
+  // sees collisions and late collisions, the full-duplex side runts, CRC errors and input errors.
+  var ERRORS_PER_MINUTE = 5;
+
+  function mismatchCounters(duplex, elapsedMs) {
+    var n = Math.floor(Math.max(0, elapsedMs) / 60000) * ERRORS_PER_MINUTE;
+    if (duplex === 'half') return { runts: 0, crc: 0, inputErrors: 0, collisions: n, lateCollision: n };
+    return { runts: n, crc: n, inputErrors: n * 2, collisions: 0, lateCollision: 0 };
+  }
+
+  return { resolve: resolve, autoneg: autoneg, mismatchCounters: mismatchCounters };
 });

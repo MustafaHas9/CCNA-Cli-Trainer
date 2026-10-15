@@ -3,7 +3,7 @@ CT.define('commands/interface/shutdown', [], function () {
   'use strict';
   return {
     id: 'if.shutdown',
-    modes: ['config-if'],
+    modes: ['config-if', 'config-if-range'],
     syntax: 'shutdown',
     help: { shutdown: 'Shutdown the selected interface' },
     no: { syntax: 'shutdown' },

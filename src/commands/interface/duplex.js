@@ -3,7 +3,7 @@ CT.define('commands/interface/duplex', ['model/config'], function (modelConfig) 
   'use strict';
   return {
     id: 'if.duplex',
-    modes: ['config-if'],
+    modes: ['config-if', 'config-if-range'],
     scope: { ifKinds: ['routed', 'l2'] },
     syntax: 'duplex {auto|full|half}:duplex',
     help: {

@@ -14,7 +14,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state'], fu
     return {
       admin: ifc.shutdown ? 'down' : 'up',
       booting: device.runtime.state === 'booting',
-      speed: ifc.speed,
+      speed: ifc.speed === 'auto' ? 'auto' : Number(ifc.speed), // the speed keyword is stored as typed (a string)
       duplex: ifc.duplex,
       caps: modelConfig.typeDefForName(port, device.profile).speeds
     };

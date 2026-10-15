@@ -48,12 +48,15 @@ CT.define('engine/matcher', [], function () {
 
       var paramCandidates = visible.filter(function (c) { return c.kind === 'param'; });
       var matched = null;
+      var failColumn = tok.start;
       for (var p = 0; p < paramCandidates.length; p++) {
         var pnode = paramCandidates[p];
         var ptype = mctx.paramTypes[pnode.type];
         if (!ptype) continue;
         var res = ptype.match(tokens, i, pnode.arg, mctx);
         if (res.ok) { matched = { pnode: pnode, res: res }; break; }
+        // Composite params (an interface name, a range) may point inside or past their first token.
+        if (typeof res.column === 'number' && res.column > failColumn) failColumn = res.column;
       }
       if (matched) {
         args[matched.pnode.name] = matched.res.value;
@@ -62,7 +65,7 @@ CT.define('engine/matcher', [], function () {
         continue;
       }
 
-      return { status: 'invalid', column: tok.start, node: node, consumed: i };
+      return { status: 'invalid', column: failColumn, node: node, consumed: i };
     }
 
     return { status: 'complete', node: node, consumed: i, args: args, viaDo: viaDo };

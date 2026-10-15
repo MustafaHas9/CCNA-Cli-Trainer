@@ -3,7 +3,7 @@ CT.define('commands/interface/description', [], function () {
   'use strict';
   return {
     id: 'if.description',
-    modes: ['config-if'],
+    modes: ['config-if', 'config-if-range'],
     syntax: 'description <line:text>',
     help: { description: 'Interface specific description', '<line:text>': 'Up to 240 characters describing this interface' },
     no: { syntax: 'description [<line:text>]' },

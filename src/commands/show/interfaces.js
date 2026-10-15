@@ -43,6 +43,7 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
     var derived = ctx.lab.iface(name);
     var typeDef = modelConfig.typeDefForName(name, ctx.profile);
     var address = switchAddress(ctx.profile, name);
+    var cn = ctx.lab.counters(name);
     var gig = typeDef.speeds.indexOf(1000) !== -1;
     return [
       firstLine(name, derived),
@@ -62,13 +63,13 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
       '  5 minute input rate 0 bits/sec, 0 packets/sec',
       '  5 minute output rate 0 bits/sec, 0 packets/sec',
       '     0 packets input, 0 bytes, 0 no buffer',
-      '     Received 0 broadcasts, 0 runts, 0 giants, 0 throttles',
-      '     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort',
+      '     Received 0 broadcasts, ' + cn.runts + ' runts, 0 giants, 0 throttles',
+      '     ' + cn.inputErrors + ' input errors, ' + cn.crc + ' CRC, 0 frame, 0 overrun, 0 ignored, 0 abort',
       '     0 watchdog, 0 multicast, 0 pause input',
       '     0 input packets with dribble condition detected',
       '     0 packets output, 0 bytes, 0 underruns',
-      '     0 output errors, 0 collisions, 10 interface resets',
-      '     0 babbles, 0 late collision, 0 deferred',
+      '     0 output errors, ' + cn.collisions + ' collisions, 10 interface resets',
+      '     0 babbles, ' + cn.lateCollision + ' late collision, 0 deferred',
       '     0 lost carrier, 0 no carrier',
       '     0 output buffer failures, 0 output buffers swapped out'
     ];
@@ -114,6 +115,7 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
     var order = modelConfig.listInterfaceNames(ctx.profile);
     var address = mac.fromSeed(ctx.profile.macSeed, order.indexOf(name));
     var rate = bwDly(typeDef);
+    var cn = ctx.lab.counters(name);
 
     var lines = [
       firstLine(name, derived),
@@ -135,14 +137,14 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
     lines.push('  5 minute input rate 0 bits/sec, 0 packets/sec');
     lines.push('  5 minute output rate 0 bits/sec, 0 packets/sec');
     lines.push('     0 packets input, 0 bytes, 0 no buffer');
-    lines.push('     Received 0 broadcasts, 0 runts, 0 giants, 0 throttles');
-    lines.push('     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort');
+    lines.push('     Received 0 broadcasts, ' + cn.runts + ' runts, 0 giants, 0 throttles');
+    lines.push('     ' + cn.inputErrors + ' input errors, ' + cn.crc + ' CRC, 0 frame, 0 overrun, 0 ignored, 0 abort');
     lines.push('     0 watchdog, 0 multicast, 0 pause input');
     lines.push('     0 input packets with dribble condition detected');
     lines.push('     0 packets output, 0 bytes, 0 underruns');
-    lines.push('     0 output errors, 0 collisions, 1 interface resets');
+    lines.push('     0 output errors, ' + cn.collisions + ' collisions, 1 interface resets');
     lines.push('     0 unknown protocol drops');
-    lines.push('     0 babbles, 0 late collision, 0 deferred');
+    lines.push('     0 babbles, ' + cn.lateCollision + ' late collision, 0 deferred');
     lines.push('     0 lost carrier, 0 no carrier');
     lines.push('     0 output buffer failures, 0 output buffers swapped out');
     return lines;
