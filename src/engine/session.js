@@ -162,6 +162,10 @@ CT.define('engine/session', [
       if (state.attached) return;
       state.attached = true;
       if (attachOpts && attachOpts.skipBanner) {
+        // startMode lets a challenge open the console already in privileged EXEC or global configuration.
+        var start = attachOpts.startMode;
+        if (start === 'priv-exec' || start === 'global-config') state.examLevel = 'priv';
+        if (start === 'global-config') state.configStack.push({ modeId: 'global-config', context: null });
         showPrompt();
       } else {
         write('Press RETURN to get started!\n');
@@ -333,6 +337,11 @@ CT.define('engine/session', [
         writePaged(['% Trainer: internal error (unknown spec "' + accept.specId + '")'], flushAfterCommand);
         return;
       }
+
+      // Challenge validators read this log (ARCH §8.3): what resolved, not what was typed.
+      var log = device.runtime.commandLog;
+      log.push({ specId: accept.specId, negated: !!accept.negated, raw: raw, modeId: resolved.modeId, at: clock.now() });
+      if (log.length > 500) log.shift();
 
       var isGenerator = jobs.isGeneratorFunction(spec.run);
       var outBuf = isGenerator ? null : [];

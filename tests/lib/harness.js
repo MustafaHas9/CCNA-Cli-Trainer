@@ -27,10 +27,12 @@ CT.define('tests/lib/harness', ['app/plugins', 'model/lab', 'engine/session', 's
     var presets = collectByKey('content/presets/', function (p) { return p.id; });
     var profiles = collectByKey('devices/', function (p) { return p.model; });
 
-    var preset = presets[opts.preset || 'r1-only'];
-    if (!preset) throw new Error('harness: unknown preset "' + opts.preset + '"');
-
-    var theLab = labLib.createFromPreset(preset, profiles);
+    var theLab = opts.lab;
+    if (!theLab) {
+      var preset = presets[opts.preset || 'r1-only'];
+      if (!preset) throw new Error('harness: unknown preset "' + opts.preset + '"');
+      theLab = labLib.createFromPreset(preset, profiles);
+    }
     var registry = plugins.collect();
     var clock = clockLib.createVirtualClock(0);
     var sessions = {};
@@ -77,9 +79,9 @@ CT.define('tests/lib/harness', ['app/plugins', 'model/lab', 'engine/session', 's
     function run() { clock.runUntilIdle(0); }
     function advance(ms) { clock.advance(ms); }
 
-    function open(role) {
+    function open(role, startMode) {
       var s = sessionFor(role);
-      s.attach({ skipBanner: true });
+      s.attach({ skipBanner: true, startMode: startMode });
       return s;
     }
 
@@ -122,7 +124,18 @@ CT.define('tests/lib/harness', ['app/plugins', 'model/lab', 'engine/session', 's
       advance: advance,
       screen: function (role) { return sessionFor(role).screen(); },
       device: deviceOf,
-      session: sessionFor
+      session: sessionFor,
+      registry: registry,
+      // The read-only window challenge validators use (challenge/view.js).
+      view: function () {
+        sessionFor(Object.keys(theLab.devices).map(function (id) { return theLab.devices[id].role; })[0]);
+        return CT.require('challenge/view').create({
+          lab: theLab, registry: registry,
+          deviceId: function (role) { return deviceOf(role).id; },
+          facade: function (role) { return labCtrl.forDevice(deviceOf(role).id).lab; },
+          modeOf: function (role) { return sessionFor(role).currentModeId(); }
+        });
+      }
     };
   }
 
