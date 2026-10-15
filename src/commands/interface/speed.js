@@ -4,6 +4,8 @@ CT.define('commands/interface/speed', ['model/config'], function (modelConfig) {
   return {
     id: 'if.speed',
     modes: ['config-if'],
+    scope: { ifKinds: ['routed', 'l2'] },
+    altScope: { '1000': { ifKinds: ['routed', 'l2'], ifSpeeds: [1000] } },
     syntax: 'speed {10|100|1000|auto}:speed',
     help: {
       speed: 'Configure speed operation.',
@@ -13,14 +15,16 @@ CT.define('commands/interface/speed', ['model/config'], function (modelConfig) {
       auto: 'Enable AUTO speed configuration'
     },
     no: { syntax: 'speed' },
-    // Router physical ports always render speed, even "auto" (IOS-BEHAVIOR §13.1's factory-default
-    // dump); virtual interfaces (Vlan1) have no physical speed/duplex at all.
+    // Router ports always render speed, even "auto" (IOS-BEHAVIOR §13.1); switch ports only when
+    // not auto (§13.2, profile.defaults.renderSpeedDuplexAuto).
     render: {
       section: 'interface',
       order: 62,
       lines: function (ifc, name, profile) {
         var typeDef = modelConfig.typeDefForName(name, profile);
-        return typeDef && typeDef.virtual ? [] : [' speed ' + ifc.speed];
+        if (typeDef && typeDef.virtual) return [];
+        if (ifc.speed === 'auto' && !profile.defaults.renderSpeedDuplexAuto) return [];
+        return [' speed ' + ifc.speed];
       }
     },
     examples: ['interface GigabitEthernet0/0\n speed 100'],

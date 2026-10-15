@@ -1,4 +1,4 @@
-// src/commands/show/interfaces.js — "show interfaces [name]": full per-interface detail (IOS-BEHAVIOR §14.4). [P1-12]
+// src/commands/show/interfaces.js — "show interfaces [name]": full per-interface detail (IOS-BEHAVIOR §14.4, §14.5). [P1-12, P2-01]
 CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], function (ip, mac, modelConfig) {
   'use strict';
 
@@ -23,7 +23,91 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
     return { bw: 10000, dly: 100 };
   }
 
+  // 2960 addresses: Vlan1 is the base MAC, front-panel ports follow it (IOS-BEHAVIOR §14.5).
+  function switchAddress(profile, name) {
+    var order = modelConfig.listInterfaceNames(profile).filter(function (n) { return n !== 'Vlan1'; });
+    var n = name === 'Vlan1' ? 0 : order.indexOf(name) + 1;
+    var base = profile.baseMac.replace(/\./g, '');
+    return mac.format(base.slice(0, 8) + (parseInt(base.slice(8), 16) + n).toString(16));
+  }
+
+  function switchDuplexSpeed(ifc) {
+    var duplex = ifc.duplex === 'auto' ? 'Auto-duplex' : ifc.duplex.charAt(0).toUpperCase() + ifc.duplex.slice(1) + '-duplex';
+    var speed = ifc.speed === 'auto' ? 'Auto-speed' : ifc.speed + 'Mb/s';
+    return duplex + ', ' + speed;
+  }
+
+  // IOS-BEHAVIOR §14.5 (PT 2960 Fa/Gi). Counters stay zero until traffic exists. Down-port text is [V].
+  function renderSwitchPort(ctx, name) {
+    var ifc = ctx.config.interfaces[name];
+    var derived = ctx.lab.iface(name);
+    var typeDef = modelConfig.typeDefForName(name, ctx.profile);
+    var address = switchAddress(ctx.profile, name);
+    var gig = typeDef.speeds.indexOf(1000) !== -1;
+    return [
+      firstLine(name, derived),
+      '  Hardware is ' + (gig ? 'Gigabit Ethernet' : 'Lance') + ', address is ' + address + ' (bia ' + address + ')',
+      ' BW ' + (gig ? '1000000 Kbit, DLY 10' : '100000 Kbit, DLY 1000') + ' usec,',
+      '     reliability 255/255, txload 1/255, rxload 1/255',
+      '  Encapsulation ARPA, loopback not set',
+      '  Keepalive set (10 sec)',
+      '  ' + switchDuplexSpeed(ifc),
+      '  input flow-control is off, output flow-control is off',
+      '  ARP type: ARPA, ARP Timeout 04:00:00',
+      '  Last input never, output never, output hang never',
+      '  Last clearing of "show interface" counters never',
+      '  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0',
+      '  Queueing strategy: fifo',
+      '  Output queue :0/40 (size/max)',
+      '  5 minute input rate 0 bits/sec, 0 packets/sec',
+      '  5 minute output rate 0 bits/sec, 0 packets/sec',
+      '     0 packets input, 0 bytes, 0 no buffer',
+      '     Received 0 broadcasts, 0 runts, 0 giants, 0 throttles',
+      '     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored, 0 abort',
+      '     0 watchdog, 0 multicast, 0 pause input',
+      '     0 input packets with dribble condition detected',
+      '     0 packets output, 0 bytes, 0 underruns',
+      '     0 output errors, 0 collisions, 10 interface resets',
+      '     0 babbles, 0 late collision, 0 deferred',
+      '     0 lost carrier, 0 no carrier',
+      '     0 output buffer failures, 0 output buffers swapped out'
+    ];
+  }
+
+  // Vlan1 on a 2960: header lines from IOS-BEHAVIOR §14.5; the rest follows real IOS 15.0 SVI output [V].
+  function renderSwitchSvi(ctx, name) {
+    var ifc = ctx.config.interfaces[name];
+    var derived = ctx.lab.iface(name);
+    var address = switchAddress(ctx.profile, name);
+    var lines = [name + ' is ' + derived.status + ', line protocol is ' + derived.protocol,
+      '  Hardware is CPU Interface, address is ' + address + ' (bia ' + address + ')'];
+    if (ifc.ip) lines.push('  Internet address is ' + ifc.ip.address + '/' + ip.maskToPrefix(ifc.ip.mask));
+    return lines.concat([
+      '  MTU 1500 bytes, BW 100000 Kbit, DLY 1000 usec,',
+      '     reliability 255/255, txload 1/255, rxload 1/255',
+      '  Encapsulation ARPA, loopback not set',
+      '  ARP type: ARPA, ARP Timeout 04:00:00',
+      '  Last input never, output never, output hang never',
+      '  Last clearing of "show interface" counters never',
+      '  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0',
+      '  Queueing strategy: fifo',
+      '  Output queue: 0/40 (size/max)',
+      '  5 minute input rate 0 bits/sec, 0 packets/sec',
+      '  5 minute output rate 0 bits/sec, 0 packets/sec',
+      '     0 packets input, 0 bytes, 0 no buffer',
+      '     Received 0 broadcasts (0 IP multicast)',
+      '     0 runts, 0 giants, 0 throttles',
+      '     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored',
+      '     0 packets output, 0 bytes, 0 underruns',
+      '     0 output errors, 0 interface resets',
+      '     0 output buffer failures, 0 output buffers swapped out'
+    ]);
+  }
+
   function renderInterface(ctx, name) {
+    if (ctx.profile.kind === 'switch') {
+      return modelConfig.typeDefForName(name, ctx.profile).kind === 'l2' ? renderSwitchPort(ctx, name) : renderSwitchSvi(ctx, name);
+    }
     var ifc = ctx.config.interfaces[name];
     var derived = ctx.lab.iface(name);
     var typeDef = modelConfig.typeDefForName(name, ctx.profile);

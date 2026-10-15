@@ -4,11 +4,19 @@
 CT.define('commands/stubs/interface', [], function () {
   'use strict';
 
+  var ROUTER_ONLY = ['arp', 'bandwidth', 'crypto', 'custom-queue-list', 'delay', 'fair-queue', 'hold-queue', 'mac-address', 'mtu',
+    'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'standby', 'tx-ring-limit'];
+  var SWITCH_ONLY = ['channel-protocol', 'mdix', 'mls', 'spanning-tree', 'storm-control', 'switchport'];
+
+  // Not offered on switch front-panel ports, so "ip address" there fails at "ip" (ROADMAP P2-01).
+  var L3_ONLY = ['ipv6'];
+
   function stub(id, keyword, helpText) {
     var spec = {
       id: id,
       stub: true,
       modes: ['config-if'],
+      scope: L3_ONLY.indexOf(keyword) !== -1 ? { ifKinds: ['routed', 'svi'] } : ROUTER_ONLY.indexOf(keyword) !== -1 ? { deviceKinds: ['router'] } : SWITCH_ONLY.indexOf(keyword) !== -1 ? { deviceKinds: ['switch'] } : null,
       syntax: keyword + ' [<line:rest>]',
       help: { '<line:rest>': 'Not yet implemented' }
     };
@@ -39,7 +47,14 @@ CT.define('commands/stubs/interface', [], function () {
     ['service-policy', 'Configure QoS Service Policy'],
     ['shutdown', 'Shutdown the selected interface'],
     ['standby', 'HSRP interface configuration commands'],
-    ['tx-ring-limit', 'Configure PA level transmit ring limit']
+    ['tx-ring-limit', 'Configure PA level transmit ring limit'],
+    // Catalyst 2960 only [V]
+    ['channel-protocol', 'Select the channel protocol'],
+    ['mdix', 'Set Media Dependent Interface with Crossover'],
+    ['mls', 'mls interface commands'],
+    ['spanning-tree', 'Spanning Tree Subsystem'],
+    ['storm-control', 'Storm control configuration'],
+    ['switchport', 'Set switching mode characteristics']
   ];
 
   return words.map(function (w) { return stub('stub.interface.' + w[0], w[0], w[1]); });

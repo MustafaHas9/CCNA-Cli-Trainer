@@ -14,6 +14,8 @@ CT.define('commands/stubs/exec', [], function () {
 
   var USER = ['user-exec', 'priv-exec'];
   var PRIV = ['priv-exec'];
+  // The 2960 lacks these (IOS-BEHAVIOR §6.6).
+  var ROUTER_ONLY = ['auto', 'mkdir', 'rmdir', 'send'];
 
   // User EXEC (both levels), IOS-BEHAVIOR §6.1 / §6.6.
   var userWords = [
@@ -49,7 +51,11 @@ CT.define('commands/stubs/exec', [], function () {
   ];
 
   var specs = userWords.map(function (w) { return stub('stub.exec.' + w[0], USER, w[0], w[1]); })
-    .concat(privWords.map(function (w) { return stub('stub.exec.' + w[0], PRIV, w[0], w[1]); }));
+    .concat(privWords.map(function (w) {
+      var spec = stub('stub.exec.' + w[0], PRIV, w[0], w[1]);
+      if (ROUTER_ONLY.indexOf(w[0]) !== -1) spec.scope = { deviceKinds: ['router'] };
+      return spec;
+    }));
 
   // "disable" is real, but only registered for priv-exec (commands/exec/disable.js); PT's user-exec
   // "?" lists it too (IOS-BEHAVIOR §6.1), so give that one node a help-only entry (no accept — typing

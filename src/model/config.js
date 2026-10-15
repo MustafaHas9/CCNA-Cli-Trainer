@@ -26,6 +26,22 @@ CT.define('model/config', [], function () {
     return found;
   }
 
+  // What the selected interfaces have in common, for command scoping (ARCH §5): their kinds, and the
+  // speeds every one of them supports. Empty names (not in an interface mode) -> null.
+  function interfaceScope(names, profile) {
+    if (!names || !names.length) return null;
+    var kinds = [];
+    var speeds = null;
+    names.forEach(function (name) {
+      var def = typeDefForName(name, profile);
+      if (!def) return;
+      if (kinds.indexOf(def.kind) === -1) kinds.push(def.kind);
+      var own = def.speeds || [];
+      speeds = speeds === null ? own.slice() : speeds.filter(function (s) { return own.indexOf(s) !== -1; });
+    });
+    return { ifKinds: kinds, ifSpeeds: speeds || [] };
+  }
+
   function defaultInterfaceConfig(typeDef) {
     return {
       shutdown: !!(typeDef && typeDef.defaultShutdown),
@@ -73,6 +89,7 @@ CT.define('model/config', [], function () {
   return {
     listInterfaceNames: listInterfaceNames,
     typeDefForName: typeDefForName,
+    interfaceScope: interfaceScope,
     defaultInterfaceConfig: defaultInterfaceConfig,
     defaultLineConfig: defaultLineConfig,
     createDefaultTree: createDefaultTree

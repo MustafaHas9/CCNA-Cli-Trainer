@@ -86,7 +86,7 @@ CT.define('engine/registry', ['engine/syntax'], function (syntax) {
     if (el.kind === 'keyword') {
       var child = findChildKeyword(node, el.text);
       if (!child) {
-        child = newNode('keyword', { text: el.text, groupBinding: groupBinding || null, scope: spec.scope || null });
+        child = newNode('keyword', { text: el.text, groupBinding: groupBinding || null, scope: scopeFor(spec, el.text) });
         node.children.push(child);
       }
       var key = el.text;
@@ -112,6 +112,12 @@ CT.define('engine/registry', ['engine/syntax'], function (syntax) {
       insertSeq(pchild, rest, spec, negated, errors, paramTypes, modeId, pathParts.concat(pkey), null, shadowed);
       return;
     }
+  }
+
+  // spec.altScope: { keywordText: scope } narrows individual alternatives of a {a|b|c} group
+  // (e.g. only offer "speed 1000" on ports that support it); other keywords use spec.scope.
+  function scopeFor(spec, text) {
+    return spec.altScope && spec.altScope[text] || spec.scope || null;
   }
 
   // Help-only prefix specs: { helpOnly: true, modes, help: { 'show': '...', 'show ip': '...' } }.

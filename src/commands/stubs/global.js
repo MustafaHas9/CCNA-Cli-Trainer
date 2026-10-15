@@ -12,11 +12,16 @@
 CT.define('commands/stubs/global', [], function () {
   'use strict';
 
+  // Keywords only one platform lists (IOS-BEHAVIOR §6.6) are scoped to it; the rest are shared.
+  var ROUTER_ONLY = ['bba-group', 'config-register', 'dot11', 'flow', 'key', 'license', 'mac-address-table', 'parameter-map',
+    'parser', 'priority-list', 'queue-list', 'router', 'secure', 'security', 'tacacs-server', 'vpdn', 'vpdn-group', 'zone', 'zone-pair'];
+
   function stub(id, keyword, helpText) {
     var spec = {
       id: id,
       stub: true,
       modes: ['global-config'],
+      scope: ROUTER_ONLY.indexOf(keyword) !== -1 ? { deviceKinds: ['router'] } : null,
       syntax: keyword + ' [<line:rest>]',
       help: { '<line:rest>': 'Not yet implemented' }
     };
@@ -69,8 +74,21 @@ CT.define('commands/stubs/global', [], function () {
     ['vpdn', 'Virtual Private Dialup Network'],
     ['vpdn-group', 'VPDN group configuration'],
     ['zone', 'FW with zoning'],
-    ['zone-pair', 'Zone pair command']
+    ['zone-pair', 'Zone pair command'],
+    // Catalyst 2960 only [V]
+    ['errdisable', 'Error disable'],
+    ['mac', 'MAC configuration commands'],
+    ['mls', 'mls global configuration commands'],
+    ['monitor', 'Monitoring different system events'],
+    ['vlan', 'VLAN commands'],
+    ['vtp', 'Configure global VTP state']
   ];
 
-  return words.map(function (w) { return stub('stub.global.' + w[0], w[0], w[1]); });
+  return words.map(function (w) {
+    var spec = stub('stub.global.' + w[0], w[0], w[1]);
+    // Reached by fallback from an interface mode, "ip ..." must not swallow what an L2 port rejects.
+    if (w[0] === 'ip') spec.scope = { ifKinds: ['routed', 'svi'] };
+    if (['errdisable', 'mac', 'mls', 'monitor', 'vlan', 'vtp'].indexOf(w[0]) !== -1) spec.scope = { deviceKinds: ['switch'] };
+    return spec;
+  });
 });

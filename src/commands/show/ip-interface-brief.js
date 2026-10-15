@@ -4,6 +4,8 @@ CT.define('commands/show/ip-interface-brief', ['util/text', 'model/config'], fun
 
   var WIDTHS = [23, 16, 4, 7, 22];
 
+  function typeDefOf(name, profile) { return modelConfig.typeDefForName(name, profile); }
+
   function row(cells) { return text.columns(cells.slice(0, 5), WIDTHS) + cells[5] + ' '; }
 
   return {
@@ -25,7 +27,7 @@ CT.define('commands/show/ip-interface-brief', ['util/text', 'model/config'], fun
           name,
           ifc.ip ? ifc.ip.address : 'unassigned',
           'YES',
-          ifc.ip ? 'manual' : 'unset',
+          ifc.ip || typeDefOf(name, ctx.profile).kind === 'l2' ? 'manual' : 'unset', // 2960 ports: "manual" [V]
           derived.status,
           derived.protocol
         ]));

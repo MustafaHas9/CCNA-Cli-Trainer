@@ -7,6 +7,9 @@ CT.define('engine/matcher', [], function () {
     return node.children.filter(function (c) {
       if (!c.scope) return true;
       if (c.scope.deviceKinds && kind && c.scope.deviceKinds.indexOf(kind) === -1) return false;
+      // ifKinds / ifSpeeds only apply inside an interface mode (mctx.ifKinds / mctx.ifSpeeds are set there).
+      if (c.scope.ifKinds && mctx && mctx.ifKinds && !mctx.ifKinds.every(function (k) { return c.scope.ifKinds.indexOf(k) !== -1; })) return false;
+      if (c.scope.ifSpeeds && mctx && mctx.ifSpeeds && !c.scope.ifSpeeds.every(function (s) { return mctx.ifSpeeds.indexOf(s) !== -1; })) return false;
       return true;
     });
   }

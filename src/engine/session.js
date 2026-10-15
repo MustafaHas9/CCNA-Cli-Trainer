@@ -2,8 +2,8 @@
 CT.define('engine/session', [
   'engine/tokenizer', 'engine/matcher', 'engine/help', 'engine/complete',
   'engine/errors', 'engine/line-editor', 'engine/history', 'engine/jobs', 'engine/context',
-  'engine/pager', 'engine/pipe', 'engine/running-config', 'util/hash'
-], function (tokenizer, matcher, help, complete, errors, editorLib, historyLib, jobs, context, pager, pipeLib, runningConfig, hash) {
+  'engine/pager', 'engine/pipe', 'engine/running-config', 'util/hash', 'model/config'
+], function (tokenizer, matcher, help, complete, errors, editorLib, historyLib, jobs, context, pager, pipeLib, runningConfig, hash, modelConfig) {
   'use strict';
 
   // opts: { device, registry: {roots, modes, paramTypes, specsById}, clock, deviceKind, hooks, lab }
@@ -42,7 +42,11 @@ CT.define('engine/session', [
     // rawLine lets the "line" param type (and similar) recover the exact text and spacing after
     // its keyword, by column, from the full typed line rather than just its own matched token.
     function env(rawLine) {
-      return { roots: registry.roots, modes: registry.modes, paramTypes: registry.paramTypes, deviceKind: deviceKind, profile: device.profile, rawLine: rawLine };
+      var e = { roots: registry.roots, modes: registry.modes, paramTypes: registry.paramTypes, deviceKind: deviceKind, profile: device.profile, rawLine: rawLine };
+      var modeContext = currentModeContext();
+      var scope = modeContext && modeContext.interfaces ? modelConfig.interfaceScope(modeContext.interfaces, device.profile) : null;
+      if (scope) { e.ifKinds = scope.ifKinds; e.ifSpeeds = scope.ifSpeeds; }
+      return e;
     }
 
     function currentModeId() {

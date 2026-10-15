@@ -1,6 +1,6 @@
 // src/commands/interface/ip-address.js — "ip address A.B.C.D A.B.C.D [secondary]": set the primary
 // IPv4 address on the selected interface(s). [P1-12]
-CT.define('commands/interface/ip-address', ['util/ip'], function (ip) {
+CT.define('commands/interface/ip-address', ['util/ip', 'model/config'], function (ip, modelConfig) {
   'use strict';
 
   function overlapWith(ctx, names, network) {
@@ -16,6 +16,7 @@ CT.define('commands/interface/ip-address', ['util/ip'], function (ip) {
   return {
     id: 'if.ip-address',
     modes: ['config-if'],
+    scope: { ifKinds: ['routed', 'svi'] },
     syntax: 'ip address <ipv4:ip> <ipv4:mask> [secondary]',
     help: {
       ip: 'Interface Internet Protocol config commands',
@@ -28,7 +29,11 @@ CT.define('commands/interface/ip-address', ['util/ip'], function (ip) {
     render: {
       section: 'interface',
       order: 40,
-      lines: function (ifc) { return ifc.ip ? [' ip address ' + ifc.ip.address + ' ' + ifc.ip.mask] : [' no ip address']; }
+      lines: function (ifc, name, profile) {
+        var typeDef = modelConfig.typeDefForName(name, profile);
+        if (typeDef && typeDef.kind === 'l2') return [];
+        return ifc.ip ? [' ip address ' + ifc.ip.address + ' ' + ifc.ip.mask] : [' no ip address'];
+      }
     },
     examples: ['interface GigabitEthernet0/0\n ip address 192.168.1.1 255.255.255.0'],
     run: function (ctx) {

@@ -11,7 +11,8 @@ CT.define('commands/show/version', ['util/time'], function (time) {
       var hostname = ctx.config.hostname;
       var uptime = time.uptime(ctx.clock.now());
       var lines = ctx.profile.showVersion.map(function (line) {
-        return line.replace('{{hostname}}', hostname).replace('{{uptime}}', uptime);
+        return line.replace('{{hostname}}', hostname).replace('{{uptime}}', uptime)
+          .replace('{{baseMacColon}}', ctx.profile.baseMacColon || '');
       });
       ctx.out.lines(lines);
     }

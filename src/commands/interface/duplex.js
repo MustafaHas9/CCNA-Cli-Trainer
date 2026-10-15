@@ -4,6 +4,7 @@ CT.define('commands/interface/duplex', ['model/config'], function (modelConfig) 
   return {
     id: 'if.duplex',
     modes: ['config-if'],
+    scope: { ifKinds: ['routed', 'l2'] },
     syntax: 'duplex {auto|full|half}:duplex',
     help: {
       duplex: 'Configure duplex operation.',
@@ -12,14 +13,16 @@ CT.define('commands/interface/duplex', ['model/config'], function (modelConfig) 
       half: 'Force half-duplex operation'
     },
     no: { syntax: 'duplex' },
-    // Router physical ports always render duplex, even "auto" (IOS-BEHAVIOR §13.1's factory-default
-    // dump); virtual interfaces (Vlan1) have no physical speed/duplex at all.
+    // Router ports always render duplex, even "auto" (IOS-BEHAVIOR §13.1); switch ports only when
+    // not auto (§13.2, profile.defaults.renderSpeedDuplexAuto).
     render: {
       section: 'interface',
       order: 60,
       lines: function (ifc, name, profile) {
         var typeDef = modelConfig.typeDefForName(name, profile);
-        return typeDef && typeDef.virtual ? [] : [' duplex ' + ifc.duplex];
+        if (typeDef && typeDef.virtual) return [];
+        if (ifc.duplex === 'auto' && !profile.defaults.renderSpeedDuplexAuto) return [];
+        return [' duplex ' + ifc.duplex];
       }
     },
     examples: ['interface GigabitEthernet0/0\n duplex full'],
