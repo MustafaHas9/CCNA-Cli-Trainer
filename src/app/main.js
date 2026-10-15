@@ -23,7 +23,8 @@ CT.define('app/main', [
     return null;
   }
 
-  function start(root) {
+  function start(root, opts) {
+    var reload = opts && opts.reload || function () { window.location.reload(); };
     var persist = persistLib.create({ storage: storageLib.create(), appVersion: version.version });
     var loaded = persist.load();
     var state = stateLib.create(persist.get('settings'));
@@ -61,7 +62,7 @@ CT.define('app/main', [
       syncLab();
       var imports = actions.importSession(persist, function () {
         skipUnloadGuard = true;
-        window.location.reload();
+        reload();
       });
       backupDialog.open(shell.overlayHost, {
         prepareExport: function () { syncLab(); return actions.prepareExport(persist, version.version, persist.now()); },
@@ -73,7 +74,7 @@ CT.define('app/main', [
           if (!persist.undoImport()) return 'Nothing to undo.';
           persist.flush();
           skipUnloadGuard = true;
-          window.location.reload();
+          reload();
           return 'Undone. Reloading…';
         }
       });
@@ -99,17 +100,31 @@ CT.define('app/main', [
     });
 
     // ---- autosave triggers: a debounced write after each change, plus tab hide / page leave ----
-    function flushNow() { syncLab(); persist.flush(); }
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushNow(); });
-    window.addEventListener('pagehide', flushNow);
-
+    // After an import the restored data is already saved; the live lab must not overwrite it on the way out.
+    function flushNow() {
+      if (skipUnloadGuard) return;
+      syncLab();
+      persist.flush();
+    }
+    function onHide() { if (document.visibilityState === 'hidden') flushNow(); }
     // Edge won't let a page intercept Ctrl-W, so this is the only guard against an accidental
     // close (ARCH §4.2 risk R3); the browser's own dialog text is used, not a custom message.
-    window.addEventListener('beforeunload', function (e) {
+    function onBeforeUnload(e) {
       if (skipUnloadGuard || !state.settings.confirmBeforeClose) return;
       e.preventDefault();
       e.returnValue = '';
-    });
+    }
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('beforeunload', onBeforeUnload);
+
+    return {
+      dispose: function () {
+        document.removeEventListener('visibilitychange', onHide);
+        window.removeEventListener('pagehide', flushNow);
+        window.removeEventListener('beforeunload', onBeforeUnload);
+      }
+    };
   }
 
   return { start: start };

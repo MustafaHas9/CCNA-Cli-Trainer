@@ -1,5 +1,5 @@
 // tests/browser/persist-smoke.test.js — a configured hostname survives a simulated page reload (P1-15). [P1-15]
-CT.define('tests/browser/persist-smoke.test', ['app/main', 'store/storage'], function (main, storage) {
+CT.define('tests/browser/persist-smoke.test', ['app/main', 'store/storage', 'store/schema', 'store/backup'], function (main, storage, schema, backup) {
   'use strict';
 
   function press(sink, key) { sink.dispatchEvent(new KeyboardEvent('keydown', { key: key, bubbles: true })); }
@@ -39,6 +39,61 @@ CT.define('tests/browser/persist-smoke.test', ['app/main', 'store/storage'], fun
         } finally {
           if (first.root.parentNode) document.body.removeChild(first.root);
           if (second) document.body.removeChild(second.root);
+          wipe();
+        }
+      } },
+
+      { name: 'importing a backup (Replace) restores its hostname even though the page saves on the way out', run: function (t) {
+        wipe();
+        var mounted = [];
+        function mountTracked(opts) {
+          var root = document.createElement('div');
+          document.body.appendChild(root);
+          var app = main.start(root, opts);
+          var m = { root: root, app: app, sink: root.querySelector('.ct-input-sink') };
+          mounted.push(m);
+          return m;
+        }
+        function byText(root, sel, text) {
+          return Array.prototype.slice.call(root.querySelectorAll(sel)).filter(function (b) { return b.textContent === text; })[0];
+        }
+        try {
+          var a = mountTracked();
+          press(a.sink, 'Enter');
+          line(a.sink, 'enable');
+          line(a.sink, 'configure terminal');
+          line(a.sink, 'hostname Beta');
+          window.dispatchEvent(new Event('pagehide'));
+          var s = storage.create();
+          var saved = schema.unwrap(s.get(schema.KEYS.labSandbox)).data;
+          var file = backup.exportObject({ settings: schema.defaultSettings(), labs: { sandbox: saved },
+            progress: { challenges: {} }, history: { attempts: [] } }, { appVersion: 't', installId: 'x', now: 0 });
+          a.app.dispose();
+          wipe();
+
+          var reloads = 0;
+          var b = mountTracked({ reload: function () { reloads++; } });
+          press(b.sink, 'Enter');
+          line(b.sink, 'enable');
+          line(b.sink, 'configure terminal');
+          line(b.sink, 'hostname Gamma');
+          byText(b.root, '.ct-btn', 'Backup · never').click();
+          b.root.querySelector('.ct-modal textarea[placeholder]').value = JSON.stringify(file);
+          byText(b.root, '.ct-modal .ct-btn', 'Preview import').click();
+          var replace = b.root.querySelectorAll('.ct-preview input[type=radio]')[1];
+          replace.checked = true;
+          replace.dispatchEvent(new Event('change'));
+          byText(b.root, '.ct-preview .ct-btn', 'Apply import').click();
+          t.equal(reloads, 1, 'the page asks to reload');
+          window.dispatchEvent(new Event('pagehide'));
+          b.app.dispose();
+
+          var c = mountTracked();
+          press(c.sink, 'Enter');
+          t.ok(c.root.textContent.indexOf('Beta>') !== -1, 'the imported hostname is in the prompt');
+          t.ok(c.root.textContent.indexOf('Gamma') === -1, 'the replaced hostname is gone');
+        } finally {
+          mounted.forEach(function (m) { m.app.dispose(); if (m.root.parentNode) document.body.removeChild(m.root); });
           wipe();
         }
       } },

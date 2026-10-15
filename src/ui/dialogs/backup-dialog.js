@@ -102,7 +102,7 @@ CT.define('ui/dialogs/backup-dialog', ['ui/dom'], function (dom) {
       var labsLbl = dom.h('label', { className: 'ct-field' });
       var labsBox = dom.h('input', { type: 'checkbox' });
       labsLbl.appendChild(labsBox);
-      labsLbl.appendChild(dom.h('span', null, 'Also import saved labs (when merging)'));
+      labsLbl.appendChild(dom.h('span', null, 'Also import the saved router config (hostname, interfaces, passwords). Otherwise the config currently in this browser is kept.'));
       mergeRadio.addEventListener('change', function () { mode = 'merge'; });
       replRadio.addEventListener('change', function () { mode = 'replace'; });
       var apply = button('Apply import');
