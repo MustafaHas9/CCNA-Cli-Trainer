@@ -67,8 +67,8 @@ portable copy, and **Backup → Import (Merge)** to combine data from two machin
 ## Keys that differ from a real terminal
 
 Edge does not let pages use Ctrl+W, Ctrl+T or Ctrl+N. Use **Ctrl+Backspace** to delete a word. Ctrl+C copies when
-text is selected; otherwise it aborts the line like IOS. Ctrl+Shift+6 breaks a running command. The full list is
-under the terminal's **Keys** button.
+text is selected; otherwise it aborts the line like IOS. Ctrl+Shift+6 breaks a running command. Esc leaves the
+terminal so Tab can move between buttons; Esc again returns. The full list is under the **Keys** button.
 
 ## Source layout
 
