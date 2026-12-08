@@ -2,7 +2,7 @@
 CT.define('app/version', [], function () {
   'use strict';
   return {
-    version: '1.0.0-rc.1',
+    version: '1.0.0',
     phase: 'Phase 3 - challenges and review'
   };
 });
