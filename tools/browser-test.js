@@ -38,7 +38,7 @@ function main() {
 
   try {
     const args = [
-      '--headless=old', '--disable-gpu', '--no-first-run',
+      '--headless=new', '--disable-gpu', '--no-first-run', '--edge-skip-compat-layer-relaunch',
       `--user-data-dir=${profileDir}`,
       '--virtual-time-budget=20000',
       '--dump-dom',
