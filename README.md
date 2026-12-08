@@ -53,6 +53,17 @@ per browser profile: renaming or moving the file on the same PC keeps your data,
 Edge profile, InPrivate windows or a "clear data on exit" policy will not. Use **Backup → Download** to keep a
 portable copy, and **Backup → Import (Merge)** to combine data from two machines.
 
+## How to use it at work
+
+- The file is self-contained: copy `ccna-cli-trainer.html` anywhere (USB stick, network share, your Downloads folder)
+  and double-click it. It opens in Edge from `file://`, needs no install and makes no network requests.
+- If you email it to yourself, some mail systems block or rename `.html` attachments. If that happens, zip it first.
+  Check that it opens and keeps your progress on the target PC before relying on it.
+- Progress lives in that PC's Edge profile (see above). Before you move to another machine, use **Backup →
+  Download**, carry the backup file across, and **Backup → Import (Merge)** it there.
+- Everything is local. Nothing you type is sent anywhere, and the lab contains no real device names, addresses or
+  credentials, so it is safe to use on a managed machine. Check your own IT policy on running local HTML files.
+
 ## Keys that differ from a real terminal
 
 Edge does not let pages use Ctrl+W, Ctrl+T or Ctrl+N. Use **Ctrl+Backspace** to delete a word. Ctrl+C copies when
