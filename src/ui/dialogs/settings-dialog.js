@@ -29,12 +29,13 @@ CT.define('ui/dialogs/settings-dialog', ['ui/dom'], function (dom) {
 
     var buttons = dom.h('div', { className: 'ct-modal-buttons' });
     var save = dom.h('button', { className: 'ct-btn', type: 'button' }, 'Save');
-    var cancel = dom.h('button', { className: 'ct-btn', type: 'button' }, 'Cancel');
+    var cancel = dom.h('button', { className: 'ct-btn', type: 'button', 'data-dismiss': '' }, 'Cancel');
     buttons.appendChild(save);
     buttons.appendChild(cancel);
     box.appendChild(buttons);
     overlay.appendChild(box);
     host.appendChild(overlay);
+    box.querySelector('input').focus();
 
     function close() { host.removeChild(overlay); }
     cancel.addEventListener('click', close);

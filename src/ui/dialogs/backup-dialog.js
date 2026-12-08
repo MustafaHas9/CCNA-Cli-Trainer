@@ -134,10 +134,12 @@ CT.define('ui/dialogs/backup-dialog', ['ui/dom'], function (dom) {
     box.appendChild(status);
     var closeRow = dom.h('div', { className: 'ct-modal-buttons' });
     var closeBtn = button('Close');
+    closeBtn.setAttribute('data-dismiss', '');
     closeRow.appendChild(closeBtn);
     box.appendChild(closeRow);
 
     host.appendChild(overlay);
+    dl.focus();
     function close() { if (overlay.parentNode) host.removeChild(overlay); }
     closeBtn.addEventListener('click', close);
     return { close: close };

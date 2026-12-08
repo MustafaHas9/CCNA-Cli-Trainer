@@ -14,7 +14,7 @@ CT.define('ui/dialogs/reset-dialog', ['ui/dom'], function (dom) {
   function buttons(box, confirmLabel, onConfirm, close) {
     var row = dom.h('div', { className: 'ct-modal-buttons' });
     var ok = dom.h('button', { className: 'ct-btn', type: 'button' }, confirmLabel);
-    var cancel = dom.h('button', { className: 'ct-btn', type: 'button' }, 'Cancel');
+    var cancel = dom.h('button', { className: 'ct-btn', type: 'button', 'data-dismiss': '' }, 'Cancel');
     ok.addEventListener('click', function () { close(); onConfirm(); });
     cancel.addEventListener('click', close);
     row.appendChild(ok);
@@ -36,6 +36,7 @@ CT.define('ui/dialogs/reset-dialog', ['ui/dom'], function (dom) {
       m.box.appendChild(row);
     });
     buttons(m.box, 'Reset', function () { deps.onConfirm(factory); }, m.close);
+    m.box.querySelector('input').focus();
     return m;
   }
 
@@ -45,6 +46,7 @@ CT.define('ui/dialogs/reset-dialog', ['ui/dom'], function (dom) {
     m.box.appendChild(dom.h('p', { className: 'ct-note' },
       'Every device goes back to its factory state, including saved startup configs. This cannot be undone.'));
     buttons(m.box, 'Reset lab', deps.onConfirm, m.close);
+    m.box.querySelector('[data-dismiss]').focus(); // the safe choice for an action that cannot be undone
     return m;
   }
 

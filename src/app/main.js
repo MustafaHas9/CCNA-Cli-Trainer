@@ -195,6 +195,7 @@ CT.define('app/main', [
     return {
       dispose: function () {
         clock.cancel(refreshId);
+        shell.dispose();
         document.removeEventListener('visibilitychange', onHide);
         window.removeEventListener('pagehide', flushNow);
         window.removeEventListener('beforeunload', onBeforeUnload);

@@ -58,8 +58,15 @@ CT.define('ui/terminal/terminal-view', ['ui/dom'], function (dom) {
 
     function focus() { sink.focus(); }
 
+    // Visual bell (IOS-BEHAVIOR §7). The reflow between remove and add restarts the animation.
+    function bell() {
+      screen.classList.remove('ct-bell');
+      void screen.offsetWidth;
+      screen.classList.add('ct-bell');
+    }
+
     render();
-    return { render: render, focus: focus, el: screen, sink: sink };
+    return { bell: bell, render: render, focus: focus, el: screen, sink: sink };
   }
 
   return { create: create, SCROLLBACK_LINES: SCROLLBACK_LINES };

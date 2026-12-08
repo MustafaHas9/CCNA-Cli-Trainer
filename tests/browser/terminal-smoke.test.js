@@ -91,6 +91,43 @@ CT.define('tests/browser/terminal-smoke.test', ['app/main'], function (main) {
           document.body.removeChild(root);
         }
       } },
+      { name: 'Escape leaves the terminal, returns to it, and closes a dialog', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        var app = main.start(root);
+        function esc() { document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }
+        try {
+          var sink = root.querySelector('.ct-input-sink');
+          sink.focus();
+          esc();
+          t.ok(document.activeElement === root.querySelector('.ct-nav-active'), 'focus is on the toolbar');
+          esc();
+          t.ok(document.activeElement === sink, 'and back');
+          Array.prototype.filter.call(root.querySelectorAll('button'), function (b) { return b.textContent === 'Settings'; })[0].click();
+          t.ok(document.activeElement.closest('.ct-modal'), 'focus moved into the dialog');
+          esc();
+          t.ok(!root.querySelector('.ct-modal'), 'dialog closed');
+          t.ok(document.activeElement === sink, 'focus returned to the terminal');
+        } finally {
+          app.dispose();
+          document.body.removeChild(root);
+        }
+      } },
+      { name: 'an ambiguous Tab flashes the input line', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        var app = main.start(root);
+        try {
+          var sink = root.querySelector('.ct-input-sink');
+          pressEnter(sink);
+          type(sink, 'e');
+          sink.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+          t.ok(root.querySelector('.ct-screen').classList.contains('ct-bell'));
+        } finally {
+          app.dispose();
+          document.body.removeChild(root);
+        }
+      } },
       { name: 'a beforeunload guard is armed when confirmBeforeClose is on', run: function (t) {
         var root = document.createElement('div');
         document.body.appendChild(root);

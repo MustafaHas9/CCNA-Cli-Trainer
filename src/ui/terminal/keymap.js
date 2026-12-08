@@ -31,7 +31,8 @@ CT.define('ui/terminal/keymap', [], function () {
     if (e.key === '?') return 'help';
 
     if (e.ctrlKey && !e.altKey && !e.metaKey) {
-      if (e.key === '6' && e.shiftKey) return 'break';
+      // Shift turns the key into '^' on a US layout; `code` covers other layouts (IOS-BEHAVIOR §8).
+      if (e.shiftKey && (e.key === '6' || e.key === '^' || e.code === 'Digit6')) return 'break';
       if (e.key === '6') return null;
       if (e.key === 'Backspace') return 'delete-word-left';
       if (e.key === 'ArrowLeft') return 'word-left';
@@ -64,8 +65,7 @@ CT.define('ui/terminal/keymap', [], function () {
     if (action.indexOf('insert:') === 0) { session.insertChar(action.slice(7)); return true; }
     var method = ACTION_METHODS[action];
     if (!method) return action === 'redisplay';
-    session[method]();
-    return true;
+    return session[method]() === 'bell' ? 'bell' : true;
   }
 
   // Multi-line paste feeds lines one by one, as a terminal would (ARCH §1's "Do" for P1-14).
@@ -78,12 +78,13 @@ CT.define('ui/terminal/keymap', [], function () {
     if (onAfter) onAfter();
   }
 
-  function attach(el, session, onAfter) {
+  function attach(el, session, onAfter, onBell) {
     el.addEventListener('keydown', function (e) {
       var action = actionFor(e);
       var handled = dispatch(session, action);
       if (handled) e.preventDefault();
       onAfter();
+      if (handled === 'bell' && onBell) onBell();
     });
     el.addEventListener('paste', function (e) {
       if (!e.clipboardData) return;

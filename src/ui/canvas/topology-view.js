@@ -45,6 +45,11 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons'], function (do
       g.appendChild(icons.create(device.kind));
       g.appendChild(icons.el('text', { class: 'ct-device-label', x: 0, y: 38, 'text-anchor': 'middle' }, device.label));
       g.addEventListener('click', function () { if (handlers && handlers.onSelect) handlers.onSelect(device.id); });
+      g.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (handlers && handlers.onSelect) handlers.onSelect(device.id);
+      });
       return g;
     }
 

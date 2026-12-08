@@ -120,6 +120,20 @@ Translating "foo"...domain server (255.255.255.255)
 Router#`, { match: 'tail' });
       } },
 
+      { name: 'Break cuts a mistyped command\'s name lookup short', run: function (t) {
+        var h = lab();
+        h.type('R1', 'enable\n');
+        h.session('R1').setSetting('realisticDelays', true);
+        h.type('R1', 'shw\n');
+        t.ok(h.session('R1').jobActive(), 'the lookup can be broken');
+        h.session('R1').breakKey();
+        t.screen(h.screen('R1'), `
+Router#shw
+Translating "shw"...domain server (255.255.255.255)
+% Unknown command or computer name, or unable to find computer address
+Router#`, { match: 'tail' });
+      } },
+
       { name: '"ping" alone is the not-yet-implemented extended ping', run: function (t) {
         var h = lab();
         h.type('R1', 'ping\n');

@@ -24,6 +24,7 @@ CT.define('tests/unit/ui-keymap.test', ['ui/terminal/keymap'], function (keymap)
 
       { name: 'Ctrl-Shift-6 -> break', run: function (t) {
         t.equal(keymap.actionFor({ key: '6', ctrlKey: true, shiftKey: true }), 'break');
+        t.equal(keymap.actionFor({ key: '^', ctrlKey: true, shiftKey: true }), 'break');
       } },
 
       { name: 'Ctrl-C with a selection -> null (let the browser copy)', run: function (t) {

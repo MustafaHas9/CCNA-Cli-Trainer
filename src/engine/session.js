@@ -370,9 +370,13 @@ CT.define('engine/session', [
       var lookupOn = device.running.ip.domainLookup;
       write('Translating "' + host + '"' + (lookupOn ? '...domain server (255.255.255.255)' : '') + '\n');
       var delay = lookupOn && state.settings.realisticDelays ? 3000 : 0;
-      clock.schedule(delay, function () {
+      // A job, so that Break and the Abort button can cut the wait short (IOS-BEHAVIOR §5.2).
+      state.activeJob = jobs.run(function* () {
+        try { yield { kind: 'sleep', ms: delay }; } catch (e) { if (e.name !== 'Interrupt') throw e; }
         write('% Unknown command or computer name, or unable to find computer address\n');
-        showPrompt();
+      }, { clock: clock }, function () {
+        state.activeJob = null;
+        flushAfterCommand();
       });
     }
 
@@ -487,7 +491,8 @@ CT.define('engine/session', [
     function tabKey() {
       if (!editable()) return;
       var result = complete.complete(env(state.editor.buffer), currentModeId(), state.editor.buffer);
-      if (result != null) state.editor = editorLib.setBuffer(result);
+      if (result == null) return 'bell';
+      state.editor = editorLib.setBuffer(result);
     }
 
     function normalizeHelpResult(out, column, bufferForAmbiguous) {

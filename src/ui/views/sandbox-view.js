@@ -60,7 +60,7 @@ CT.define('ui/views/sandbox-view', [
       pane.hidden = true;
       panes.appendChild(pane);
       var view = terminalView.create(pane, t.session);
-      keymap.attach(view.sink, t.session, render);
+      keymap.attach(view.sink, t.session, render, view.bell);
       view.el.addEventListener('mousedown', function () { view.focus(); });
 
       var tab = dom.h('button', { className: 'ct-tab', type: 'button', role: 'tab' });

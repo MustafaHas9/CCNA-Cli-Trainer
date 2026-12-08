@@ -1,5 +1,5 @@
 // src/ui/app-shell.js — page chrome: toolbar (Abort, Keys popover) around a content area. [P1-14, P1-15, P3-05]
-CT.define('ui/app-shell', ['ui/dom'], function (dom) {
+CT.define('ui/app-shell', ['ui/dom', 'ui/keyboard-nav'], function (dom, keyboardNav) {
   'use strict';
 
   // IOS-BEHAVIOR §8 (keys the trainer actually handles, as delivered by Edge).
@@ -22,6 +22,7 @@ CT.define('ui/app-shell', ['ui/dom'], function (dom) {
     ['Ctrl+Shift+6', 'Break (stop a running job)'],
     ['Tab', 'Complete'],
     ['?', 'Help'],
+    ['Esc', 'Leave the terminal (Tab then moves between buttons) / return to it / close a dialog'],
     ['Ctrl+V / right-click', 'Paste (multi-line runs one line at a time)']
   ];
 
@@ -66,8 +67,10 @@ CT.define('ui/app-shell', ['ui/dom'], function (dom) {
     root.appendChild(shell);
 
     keysBtn.addEventListener('click', function () { keysPopover.hidden = !keysPopover.hidden; });
+    var detachKeys = keyboardNav.attach(shell, keysPopover);
 
     return {
+      dispose: detachKeys,
       content: content,
       bannerHost: bannerHost,
       overlayHost: shell,

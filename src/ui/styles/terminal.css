@@ -21,6 +21,13 @@
   0%, 50% { opacity: 1; }
   50.01%, 100% { opacity: 0.3; }
 }
+.ct-bell .ct-input-before,
+.ct-bell .ct-input-after {
+  animation: ct-flash 0.2s step-end;
+}
+@keyframes ct-flash {
+  0% { background: #e6e6e6; color: #1e1e1e; }
+}
 /* Off-screen but focusable/typeable — input goes here, not the <pre> (this task's "Do"). */
 .ct-input-sink {
   position: absolute;
