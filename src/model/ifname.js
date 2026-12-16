@@ -30,6 +30,15 @@ CT.define('model/ifname', ['util/text'], function () {
       return { ok: true, name: typeDef.type + num };
     }
 
+    // A router's physical port may carry subinterfaces: "0/0.10".
+    var sm = /^(\d+\/\d+)\.(\d+)$/.exec(rest);
+    var sub = null;
+    if (sm && profile.kind === 'router') {
+      if (Number(sm[2]) < 1) return { ok: false, column: restStart + sm[1].length + 1 };
+      rest = sm[1];
+      sub = Number(sm[2]);
+    }
+
     var pm = /^(\d+)\/(\d+)$/.exec(rest);
     if (!pm) return { ok: false, column: restStart };
     var slotNum = parseInt(pm[1], 10);
@@ -42,7 +51,7 @@ CT.define('model/ifname', ['util/text'], function () {
     if (!slotDef) return { ok: false, column: slotStart };
     if (portNum < slotDef.ports[0] || portNum > slotDef.ports[1]) return { ok: false, column: portStart };
 
-    return { ok: true, name: typeDef.type + slotNum + '/' + portNum };
+    return { ok: true, name: typeDef.type + slotNum + '/' + portNum + (sub === null ? '' : '.' + sub) };
   }
 
   function typeDefForName(name, profile) {

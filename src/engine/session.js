@@ -62,7 +62,10 @@ CT.define('engine/session', [
 
     function isInConfig() { return state.configStack.length > 0; }
     function hostname() { return device.running.hostname; }
-    function promptText() { return hostname() + registry.modes[currentModeId()].promptSuffix; }
+    function promptText() {
+      var context = currentModeContext();
+      return hostname() + (context && context.promptSuffix || registry.modes[currentModeId()].promptSuffix);
+    }
 
     function write(text) { state.screenText += text; }
     // Password entry is never echoed (IOS-BEHAVIOR §1): hide the live buffer while awaiting one.

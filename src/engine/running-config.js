@@ -22,7 +22,7 @@ CT.define('engine/running-config', ['model/config'], function (modelConfig) {
   function interfaceBlock(specs, profile, tree) {
     var hooks = hooksFor(specs, 'interface');
     var out = [];
-    modelConfig.listInterfaceNames(profile).forEach(function (name) {
+    modelConfig.interfaceNames(profile, tree).forEach(function (name) {
       out.push('interface ' + name);
       var ifc = tree.interfaces[name];
       hooks.forEach(function (spec) {

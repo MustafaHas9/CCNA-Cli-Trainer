@@ -13,6 +13,8 @@ CT.define('model/lab', ['model/device', 'model/topology'], function (device, top
     var layout = {};
     preset.devices.forEach(function (d) {
       var profile = profiles[d.model];
+      // A preset may give a second device of a model its own MAC addresses and serial number.
+      if (d.identity) profile = Object.assign({}, profile, d.identity);
       devices[d.id] = device.create(profile, d.id, d.role);
       layout[d.id] = { x: d.x || 0, y: d.y || 0 };
     });

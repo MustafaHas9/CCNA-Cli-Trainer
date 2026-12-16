@@ -20,7 +20,7 @@ CT.define('app/challenge-area', [
 
     var list = listView.create(opts.listHost, {
       challenges: opts.env.challenges,
-      maxDay: function () { return opts.state.settings.maxDay; },
+      maxDay: function () { return opts.state.settings.courseDay; },
       statusOf: function (id) { return actions.challengeStatus(opts.persist, id); },
       onOpen: function (id) { open(id); }
     });

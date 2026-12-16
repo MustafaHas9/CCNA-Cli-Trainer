@@ -1,5 +1,5 @@
 // src/sim/derive.js — derived (operational) interface state from config and the cabling (ARCH §9). [P1-12, P2-03]
-CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state'], function (modelConfig, topology, linkState) {
+CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'model/vlan'], function (modelConfig, topology, linkState, vlan) {
   'use strict';
 
   // Config-only view, used until a caller can supply the lab: no cable means never up.
@@ -74,7 +74,9 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state'], fu
         if (typeDef.virtual) return;
         var hit = resolved[id + '|' + name];
         var up = !!(hit && hit.r.up);
-        if (up) anyPortUp = true;
+        // Vlan1 comes up once any up port carries VLAN 1.
+        var cfg = device.running.interfaces[name];
+        if (up && (!cfg.switchport || vlan.egress(lab, device, name, hit.peer, 1) !== undefined)) anyPortUp = true;
         out[id][name] = portState(device.running.interfaces[name], up,
           hit ? { device: hit.peer.device, port: hit.peer.port } : null,
           up ? hit.r[hit.side] : null, up && hit.r.mismatch);
@@ -83,7 +85,24 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state'], fu
         if (modelConfig.typeDefForName(name, device.profile).virtual) out[id][name] = virtualState(device, name, anyPortUp);
       });
     });
+    Object.keys(lab.devices).forEach(function (id) {
+      var tree = lab.devices[id].running;
+      Object.keys(tree.interfaces).filter(modelConfig.isSubinterface).forEach(function (name) {
+        out[id][name] = subState(tree.interfaces[name], out[id][modelConfig.parentOf(name)]);
+      });
+    });
     return out;
+  }
+
+  function subState(cfg, parent) {
+    var admin = cfg.shutdown || parent.admin === 'down' ? 'down' : 'up';
+    var up = admin === 'up' && parent.protocol === 'up';
+    return {
+      admin: admin, link: up ? 'up' : 'down', protocol: up ? 'up' : 'down',
+      status: admin === 'down' ? 'administratively down' : parent.status,
+      portStatus: admin === 'down' ? 'disabled' : (up ? 'connected' : 'notconnect'),
+      peer: parent.peer, oper: null, mismatch: false
+    };
   }
 
   // One device's interfaces. With the lab, includes cabling and negotiation; without it, config only.

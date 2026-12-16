@@ -26,7 +26,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
         return {
           id: d.id, role: d.role, model: d.model,
           runningText: runningConfig.renderBody(d.profile, d.running, specs).join('\n'),
-          startupText: d.startupText, flash: {}
+          startupText: d.startupText, flash: d.flash
         };
       }),
       links: lab.links.map(function (l) { return { id: l.id, a: l.a, b: l.b }; }),
@@ -43,6 +43,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
       var d = lab.devices[saved.id];
       if (!d || typeof saved.runningText !== 'string') return;
       d.startupText = typeof saved.startupText === 'string' ? saved.startupText : null;
+      d.flash = JSON.parse(JSON.stringify(saved.flash || {}));
       configLoader.replay(d, saved.runningText, registry, { baseline: 'all-up' });
     });
     return true;
@@ -67,9 +68,16 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
 
   // Reset one device: "reload" keeps its startup config, "factory" erases it first. Its console returns to the boot banner.
   function resetDevice(parts, session, factory) {
-    if (factory) parts.lab.eraseStartup();
+    if (factory) { parts.lab.eraseStartup(); parts.lab.eraseVlans(); }
     parts.lab.reload();
     session.reboot();
+  }
+
+  // A device's name on tabs and the picture: its hostname, plus its lab role while another device shares that name.
+  function deviceLabel(lab, id) {
+    var name = lab.devices[id].running.hostname;
+    var shared = Object.keys(lab.devices).some(function (other) { return other !== id && lab.devices[other].running.hostname === name; });
+    return shared ? name + ' (' + lab.devices[id].role + ')' : name;
   }
 
   // What the topology picture draws: positions, live hostnames and a light colour per cable end.
@@ -82,7 +90,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
     return {
       devices: Object.keys(lab.devices).map(function (id) {
         var d = lab.devices[id];
-        return { id: id, label: d.running.hostname, kind: d.profile.kind, x: lab.layout[id].x, y: lab.layout[id].y };
+        return { id: id, label: deviceLabel(lab, id), kind: d.profile.kind, x: lab.layout[id].x, y: lab.layout[id].y };
       }),
       links: lab.links.map(function (l) { return { id: l.id, a: end(l.a), b: end(l.b) }; })
     };
@@ -180,7 +188,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
 
   return {
     applySettings: applySettings, captureLab: captureLab, restoreLab: restoreLab, watchLab: watchLab,
-    topologySnapshot: topologySnapshot, resetDevice: resetDevice, recordAttempt: recordAttempt, challengeStatus: challengeStatus, reviewQueue: reviewQueue, progressSummary: progressSummary,
+    topologySnapshot: topologySnapshot, deviceLabel: deviceLabel, resetDevice: resetDevice, recordAttempt: recordAttempt, challengeStatus: challengeStatus, reviewQueue: reviewQueue, progressSummary: progressSummary,
     prepareExport: prepareExport, importSession: importSession
   };
 });

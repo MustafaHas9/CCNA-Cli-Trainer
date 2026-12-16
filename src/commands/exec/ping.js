@@ -47,7 +47,8 @@ CT.define('commands/exec/ping', ['util/hash', 'util/ip'], function (hash, ip) {
           for (var i = 0; i < COUNT; i++) {
             var answered = plan.reachable && !(i === 0 && plan.arpNeeded);
             yield ctx.sleep(waitMs(answered, realistic, target, i));
-            ctx.out.write(answered ? '!' : '.');
+            // A router that has no route answers with an ICMP unreachable: IOS alternates U and dot.
+            ctx.out.write(answered ? '!' : (plan.unreachable && i % 2 === 0 ? 'U' : '.'));
             sent++;
             if (answered) ok++;
             if (i === 0) ctx.lab.commitPing(plan);

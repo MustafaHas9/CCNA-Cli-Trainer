@@ -1,17 +1,21 @@
-// src/sim/l2-domain.js — which layer-3 endpoints can reach each other over up/up cables and switch ports (ARCH §9.5). [P2-08]
-CT.define('sim/l2-domain', ['model/config', 'util/ip'], function (modelConfig, ip) {
+// src/sim/l2-domain.js — which layer-3 endpoints can reach each other over up/up cables, per VLAN (ARCH §9.5). [P2-08]
+CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan'], function (modelConfig, ip, vlan) {
   'use strict';
 
-  // The device's layer-3 interfaces that are up/up and have an address: router routed ports, the switch's Vlan1.
+  // The device's layer-3 interfaces that are up/up and have an address: router ports and subinterfaces, the
+  // switch's Vlan1. `tag` is the 802.1Q tag on the wire (null = untagged).
   function l3Ifaces(lab, derived, deviceId) {
     var device = lab.devices[deviceId];
     var out = [];
-    modelConfig.listInterfaceNames(device.profile).forEach(function (name) {
+    modelConfig.interfaceNames(device.profile, device.running).forEach(function (name) {
       var def = modelConfig.typeDefForName(name, device.profile);
       var st = derived[deviceId][name];
       var cfg = device.running.interfaces[name];
       if (def.kind === 'l2' || !cfg.ip || st.status !== 'up' || st.protocol !== 'up') return;
-      out.push({ device: deviceId, iface: name, ip: cfg.ip.address, mask: cfg.ip.mask });
+      var dot1q = cfg.encapsulation;
+      if (modelConfig.isSubinterface(name) && !dot1q) return;
+      var tag = dot1q && !dot1q.native ? dot1q.vlan : null;
+      out.push({ device: deviceId, iface: name, ip: cfg.ip.address, mask: cfg.ip.mask, tag: tag });
     });
     return out;
   }
@@ -27,44 +31,61 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip'], function (modelConfig, i
   }
 
   // Every layer-3 endpoint reachable from `start` ({ device, iface }) at layer 2, in discovery order, excluding
-  // `start`. Phase 2 puts every switch port in VLAN 1, so a switch joins all its up ports together.
+  // `start`. Each carries `path`, the switches the frame crossed: [{ device, inPort, outPort, vlan }].
+  // Routers send and accept untagged frames only; a switch's management interface is in VLAN 1.
   function endpointsFrom(lab, derived, start) {
     var found = [];
-    var seenSwitches = {};
+    var seen = {};
     var queue = [];
 
-    function addIfaces(deviceId) {
-      l3Ifaces(lab, derived, deviceId).forEach(function (e) {
-        if (!(e.device === start.device && e.iface === start.iface)) found.push(e);
-      });
+    function add(e, path) {
+      if (e.device === start.device && e.iface === start.iface) return;
+      found.push({ device: e.device, iface: e.iface, ip: e.ip, mask: e.mask, path: path });
     }
 
-    function visitPeer(peer) {
+    function visitSwitch(id, vlanId, inPort, path) {
+      var key = id + '|' + vlanId;
+      if (seen[key]) return;
+      seen[key] = true;
+      queue.push({ device: id, vlan: vlanId, inPort: inPort, path: path });
+    }
+
+    function receive(peer, tag, path) {
       if (isSwitch(lab, peer.device)) {
-        if (!seenSwitches[peer.device]) { seenSwitches[peer.device] = true; queue.push(peer.device); }
+        var device = lab.devices[peer.device];
+        var from = derived[peer.device][peer.port].peer;
+        var id = vlan.ingress(lab, device, peer.port, from, tag);
+        if (id !== null) visitSwitch(peer.device, id, peer.port, path);
         return;
       }
       l3Ifaces(lab, derived, peer.device).forEach(function (e) {
-        if (e.iface === peer.port && !(e.device === start.device && e.iface === start.iface)) found.push(e);
+        if (modelConfig.parentOf(e.iface) === peer.port && e.tag === tag) add(e, path);
       });
     }
 
     var startState = derived[start.device][start.iface];
     if (!startState || startState.status !== 'up' || startState.protocol !== 'up') return [];
-
-    if (isSwitch(lab, start.device)) {
-      seenSwitches[start.device] = true;
-      queue.push(start.device);
-    } else if (startState.peer) {
-      visitPeer(startState.peer);
+    if (isSwitch(lab, start.device)) visitSwitch(start.device, 1, null, []);
+    else if (startState.peer) {
+      var own = l3Ifaces(lab, derived, start.device).filter(function (e) { return e.iface === start.iface; })[0];
+      receive(startState.peer, own ? own.tag : null, []);
     }
 
     while (queue.length) {
-      var sw = queue.shift();
-      addIfaces(sw);
-      l2PortsUp(lab, derived, sw).forEach(function (port) {
-        var peer = derived[sw][port].peer;
-        if (peer) visitPeer(peer);
+      var at = queue.shift();
+      var sw = lab.devices[at.device];
+      if (at.vlan === 1) {
+        l3Ifaces(lab, derived, at.device).forEach(function (e) {
+          add(e, at.path.concat([{ device: at.device, inPort: at.inPort, outPort: null, vlan: at.vlan }]));
+        });
+      }
+      l2PortsUp(lab, derived, at.device).forEach(function (port) {
+        if (port === at.inPort) return;
+        var peer = derived[at.device][port].peer;
+        if (!peer) return;
+        var tag = vlan.egress(lab, sw, port, peer, at.vlan);
+        if (tag === undefined) return;
+        receive(peer, tag, at.path.concat([{ device: at.device, inPort: at.inPort, outPort: port, vlan: at.vlan }]));
       });
     }
     return found;

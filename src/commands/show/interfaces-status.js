@@ -35,7 +35,8 @@ CT.define('commands/show/interfaces-status', ['util/text', 'model/config', 'mode
         var ifc = ctx.config.interfaces[name];
         var derived = ctx.lab.iface(name);
         var ds = duplexSpeed(ifc, derived);
-        lines.push(row(ifname.short(name, ctx.profile), (ifc.description || '').slice(0, 18), derived.portStatus, '1',
+        lines.push(row(ifname.short(name, ctx.profile), (ifc.description || '').slice(0, 18), derived.portStatus,
+          ifc.switchport && ctx.lab.portMode(name) === 'trunk' ? 'trunk' : String(ifc.switchport ? ifc.switchport.accessVlan : 1),
           ds.duplex, ds.speed, typeDef.speeds.join('/') + 'BaseTX'));
       });
       ctx.out.lines(lines);

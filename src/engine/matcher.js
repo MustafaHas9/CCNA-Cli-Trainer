@@ -102,9 +102,11 @@ CT.define('engine/matcher', [], function () {
     return chain;
   }
 
-  function rank(type) {
-    if (type === 'ok') return 3;
-    if (type === 'ambiguous' || type === 'incomplete') return 2;
+  // A real command outranks a not-yet-implemented stub, so a stub in a submode (interface "ip ...") cannot
+  // swallow a global command that exists ("ip route", "ip default-gateway").
+  function rank(result) {
+    if (result.type === 'ok') return result.node.accepts.some(function (a) { return !a.stub; }) ? 4 : 3;
+    if (result.type === 'ambiguous' || result.type === 'incomplete') return 2;
     return 1;
   }
 
@@ -120,8 +122,8 @@ CT.define('engine/matcher', [], function () {
     var champion = results[0];
     for (var i = 1; i < results.length; i++) {
       var r = results[i];
-      var rr = rank(r.result.type);
-      var cr = rank(champion.result.type);
+      var rr = rank(r.result);
+      var cr = rank(champion.result);
       if (rr > cr) { champion = r; continue; }
       if (rr === cr && rr === 1 && (r.result.column || 0) > (champion.result.column || 0)) {
         champion = r;

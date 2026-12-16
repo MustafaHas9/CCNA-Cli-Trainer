@@ -12,6 +12,7 @@ CT.define('commands/global/boilerplate', [], function () {
   }
 
   return [
+    hidden('global.boilerplate.version-switch', 'version 15.0', { version: 'Set system version number', '15.0': 'Version number' }),
     hidden('global.boilerplate.version', 'version 15.1', { version: 'Set system version number', '15.1': 'Version number' }),
     hidden(
       'global.boilerplate.no-timestamps-log',

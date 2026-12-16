@@ -20,7 +20,7 @@ CT.define('commands/show/ip-interface-brief', ['util/text', 'model/config'], fun
     },
     run: function (ctx) {
       var lines = [row(['Interface', 'IP-Address', 'OK?', 'Method', 'Status', 'Protocol'])];
-      modelConfig.listInterfaceNames(ctx.profile).forEach(function (name) {
+      modelConfig.interfaceNames(ctx.profile, ctx.config).forEach(function (name) {
         var ifc = ctx.config.interfaces[name];
         var derived = ctx.lab.iface(name);
         lines.push(row([

@@ -1,7 +1,7 @@
 // tests/unit/round-trip.test.js — render(replay(render(x))) === render(x), for the factory device
 // and for every spec's examples (ARCHITECTURE §6.15). Also exercises config-loader's per-line
 // error reporting directly. [P1-10]
-CT.define('tests/unit/round-trip.test', ['app/plugins', 'model/device', 'devices/cisco-2911', 'engine/running-config', 'engine/config-loader'], function (plugins, device, profile, runningConfig, configLoader) {
+CT.define('tests/unit/round-trip.test', ['app/plugins', 'model/device', 'devices/cisco-2911', 'devices/cisco-2960', 'engine/running-config', 'engine/config-loader'], function (plugins, device, profile, switchProfile, runningConfig, configLoader) {
   'use strict';
 
   function allSpecs(registry) {
@@ -9,7 +9,7 @@ CT.define('tests/unit/round-trip.test', ['app/plugins', 'model/device', 'devices
   }
 
   function bodyText(dev, registry) {
-    return runningConfig.renderBody(profile, dev.running, allSpecs(registry)).join('\n');
+    return runningConfig.renderBody(dev.profile, dev.running, allSpecs(registry)).join('\n');
   }
 
   return {
@@ -33,12 +33,13 @@ CT.define('tests/unit/round-trip.test', ['app/plugins', 'model/device', 'devices
         Object.keys(registry.specsById).forEach(function (id) {
           var spec = registry.specsById[id];
           (spec.examples || []).forEach(function (example) {
-            var dev1 = device.create(profile, 'dev-a', 'A');
+            var model = spec.examplesOn === 'switch' ? switchProfile : profile;
+            var dev1 = device.create(model, 'dev-a', 'A');
             var setup = configLoader.replay(dev1, example, registry);
             t.deepEqual(setup.errors, [], 'example "' + example + '" (' + id + ') applies cleanly');
 
             var text = bodyText(dev1, registry);
-            var dev2 = device.create(profile, 'dev-b', 'B');
+            var dev2 = device.create(model, 'dev-b', 'B');
             var result = configLoader.replay(dev2, text, registry);
 
             t.deepEqual(result.errors, [], 'round-trip of "' + example + '" (' + id + ') replays with no errors');

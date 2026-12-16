@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/mac-table', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, macTable, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/routing', 'sim/mac-table', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, routing, macTable, vlan, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -85,7 +85,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
       trackProtocol(next);
       // A link coming up is heard by CDP right after its line protocol, so switches learn the peer's MAC then.
       var newlyUp = Object.keys(lab.devices).some(function (id) {
-        return Object.keys(next[id]).some(function (port) { return next[id][port].protocol === 'up' && prev[id][port].protocol !== 'up'; });
+        return Object.keys(next[id]).some(function (port) { return next[id][port].protocol === 'up' && !(prev[id][port] && prev[id][port].protocol === 'up'); });
       });
       if (newlyUp && clock) clock.schedule(LINEPROTO_UP_DELAY_MS, function () { macTable.learnFromCdp(lab, derive.deriveLab(lab), now()); });
       prev = next;
@@ -102,16 +102,21 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         // ping: plan the replies (no side effects), then commit the ARP entries and duplicate-address logs.
         planPing: function (targetIp) { return ping.plan(lab, derive.deriveLab(lab), id, targetIp); },
         commitPing: function (plan) {
-          if (plan.reachable && plan.arpNeeded) {
-            arp.learn(device, plan.arpTarget, plan.target.mac, plan.source.iface, now());
-            arp.learn(lab.devices[plan.target.device], plan.source.ip, plan.source.mac, plan.target.iface, now());
-          }
+          plan.hops.forEach(function (hop) {
+            if (!hop.needsArp) return;
+            arp.learn(lab.devices[hop.from.device], hop.arpTarget, hop.to.mac, hop.from.iface, now());
+            arp.learn(lab.devices[hop.to.device], hop.from.ip, hop.from.mac, hop.to.iface, now());
+          });
           plan.dupAddr.forEach(function (d) { later(d.deviceId, d.text, 0); });
           macTable.learnFromPing(lab, derive.deriveLab(lab), plan, now());
         },
+        routeTable: function () { return routing.table(lab, derive.deriveLab(lab), id); },
+        traceRoute: function (targetIp) { return ping.trace(lab, derive.deriveLab(lab), id, targetIp); },
         arpTable: function () { return arp.table(device, now()); },
         // The switch's dynamic MAC table: [{ vlan, mac, port, learnedAt }].
         macTable: function () { return macTable.entries(device, now()); },
+        // Operational trunking of a switch port: 'trunk' or 'access'.
+        portMode: function (name) { return vlan.operMode(lab, device, name, derive.deriveLab(lab)[id][name].peer); },
         clearMac: function (filter) { macTable.clear(device, filter); },
         // CDP neighbours visible from this device (sim/cdp.js).
         cdpNeighbors: function () { return cdp.neighbors(lab, derive.deriveLab(lab), id, now(), protocolUpAt); },
@@ -126,6 +131,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         // NVRAM (ARCHITECTURE §5.4, §15): startupText is stored and replayed as plain text, never re-rendered.
         isModified: function () { return device.startupText !== renderedBody(); },
         saveStartup: function () { device.startupText = renderedBody(); },
+        eraseVlans: function () { delete device.flash.vlans; },
         eraseStartup: function () { device.startupText = null; },
         // "copy startup-config running-config": replay onto the current tree, no reset (a merge).
         mergeStartupIntoRunning: function () {
@@ -162,6 +168,9 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
       clock.scheduleRepeating(CDP_TICK_MS, function () {
         var derived = derive.deriveLab(lab);
         macTable.learnFromCdp(lab, derived, now());
+        cdp.nativeMismatches(lab, derived).forEach(function (r) {
+          later(r.deviceId, syslog.nativeMismatch(r.port, r.vlan, r.peerHost, r.peerPort, r.peerVlan), 0);
+        });
         cdp.mismatchReports(lab, derived).forEach(function (r) {
           later(r.deviceId, syslog.duplexMismatch(r.port, r.localHalf, r.peerHost, r.peerPort, r.peerHalf), 0);
         });

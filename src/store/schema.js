@@ -22,7 +22,7 @@ CT.define('store/schema', ['util/hash'], function (hash) {
   function defaultSettings() {
     // realisticDelays stays false: P1-14 shipped the sandbox with it off.
     return {
-      maxDay: 10, realisticDelays: false, honorExecTimeout: true, confirmBeforeClose: true,
+      courseDay: 63, realisticDelays: false, honorExecTimeout: true, confirmBeforeClose: true,
       theme: 'system', fontSize: 14, backupReminderDays: 7, terminalLength: 24, historySize: 10
     };
   }

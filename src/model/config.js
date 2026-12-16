@@ -18,6 +18,28 @@ CT.define('model/config', [], function () {
     return names;
   }
 
+  function isSubinterface(name) { return name.indexOf('.') !== -1; }
+  function parentOf(name) { return name.split('.')[0]; }
+
+  // The profile's interfaces plus the subinterfaces this config tree has created, each after its parent.
+  function interfaceNames(profile, tree) {
+    var subs = Object.keys(tree.interfaces).filter(isSubinterface).sort(function (a, b) {
+      return Number(a.split('.')[1]) - Number(b.split('.')[1]);
+    });
+    var out = [];
+    listInterfaceNames(profile).forEach(function (name) {
+      out.push(name);
+      subs.forEach(function (s) { if (parentOf(s) === name) out.push(s); });
+    });
+    return out;
+  }
+
+  function defaultSubinterfaceConfig() {
+    var cfg = defaultInterfaceConfig(null);
+    cfg.encapsulation = null; // { vlan, native }
+    return cfg;
+  }
+
   function typeDefForName(name, profile) {
     var found = null;
     profile.interfaceTypes.forEach(function (t) {
@@ -35,7 +57,8 @@ CT.define('model/config', [], function () {
     names.forEach(function (name) {
       var def = typeDefForName(name, profile);
       if (!def) return;
-      if (kinds.indexOf(def.kind) === -1) kinds.push(def.kind);
+      var kind = isSubinterface(name) ? 'subif' : def.kind;
+      if (kinds.indexOf(kind) === -1) kinds.push(kind);
       var own = def.speeds || [];
       speeds = speeds === null ? own.slice() : speeds.filter(function (s) { return own.indexOf(s) !== -1; });
     });
@@ -74,9 +97,13 @@ CT.define('model/config', [], function () {
       lines: {}
     };
     if (profile.kind === 'switch') tree.ip.defaultGateway = null;
+    if (profile.kind === 'router') tree.ip.routes = [];
 
     listInterfaceNames(profile).forEach(function (name) {
-      tree.interfaces[name] = defaultInterfaceConfig(typeDefForName(name, profile));
+      var def = typeDefForName(name, profile);
+      tree.interfaces[name] = defaultInterfaceConfig(def);
+      // mode null is the 2960 default, dynamic auto; allowed null means every VLAN.
+      if (def && def.kind === 'l2') tree.interfaces[name].switchport = { mode: null, accessVlan: 1, nativeVlan: 1, allowed: null };
     });
 
     (profile.lineBlocks || []).forEach(function (lineKey) {
@@ -88,6 +115,10 @@ CT.define('model/config', [], function () {
 
   return {
     listInterfaceNames: listInterfaceNames,
+    interfaceNames: interfaceNames,
+    isSubinterface: isSubinterface,
+    parentOf: parentOf,
+    defaultSubinterfaceConfig: defaultSubinterfaceConfig,
     typeDefForName: typeDefForName,
     interfaceScope: interfaceScope,
     defaultInterfaceConfig: defaultInterfaceConfig,

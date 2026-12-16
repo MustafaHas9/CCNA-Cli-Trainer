@@ -19,5 +19,10 @@ CT.define('sim/syslog', [], function () {
       peerHost + ' ' + peerPort + ' (' + (peerHalf ? 'half duplex' : 'full duplex') + ').';
   }
 
-  return { linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
+  function nativeMismatch(localPort, localVlan, peerHost, peerPort, peerVlan) {
+    return '%CDP-4-NATIVE_VLAN_MISMATCH: Native VLAN mismatch discovered on ' + localPort + ' (' + localVlan + '), with ' +
+      peerHost + ' ' + peerPort + ' (' + peerVlan + ').';
+  }
+
+  return { nativeMismatch: nativeMismatch, linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
 });

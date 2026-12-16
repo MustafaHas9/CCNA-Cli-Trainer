@@ -14,7 +14,7 @@ CT.define('commands/show/interfaces-description', ['util/text', 'model/config', 
     help: { description: 'Show interface description' },
     run: function (ctx) {
       var lines = [text.columns(['Interface', 'Status', 'Protocol'], WIDTHS) + 'Description'];
-      modelConfig.listInterfaceNames(ctx.profile).forEach(function (name) {
+      modelConfig.interfaceNames(ctx.profile, ctx.config).forEach(function (name) {
         var ifc = ctx.config.interfaces[name];
         var derived = ctx.lab.iface(name);
         var row = text.columns([ifname.short(name, ctx.profile), statusLabel(derived.status), derived.protocol], WIDTHS);

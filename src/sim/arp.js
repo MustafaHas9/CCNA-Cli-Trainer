@@ -5,6 +5,7 @@ CT.define('sim/arp', ['util/mac', 'model/config'], function (mac, modelConfig) {
   // A router port's MAC comes from the profile seed by port position; on a switch Vlan1 carries the base MAC and the
   // front-panel ports follow it (IOS-BEHAVIOR §14.4, §14.5).
   function ifaceMac(device, name) {
+    name = modelConfig.parentOf(name); // subinterfaces share their port's address
     var order = modelConfig.listInterfaceNames(device.profile);
     if (device.profile.baseMac) {
       var ports = order.filter(function (n) { return n !== 'Vlan1'; });
@@ -30,7 +31,7 @@ CT.define('sim/arp', ['util/mac', 'model/config'], function (mac, modelConfig) {
   // "show arp" rows: this device's own interface addresses (age "-") then what it has learned.
   function table(device, nowMs) {
     var rows = [];
-    modelConfig.listInterfaceNames(device.profile).forEach(function (name) {
+    modelConfig.interfaceNames(device.profile, device.running).forEach(function (name) {
       var cfg = device.running.interfaces[name];
       if (cfg.ip) rows.push({ ip: cfg.ip.address, age: '-', mac: ifaceMac(device, name), ifName: name });
     });

@@ -113,7 +113,7 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
     var derived = ctx.lab.iface(name);
     var typeDef = modelConfig.typeDefForName(name, ctx.profile);
     var order = modelConfig.listInterfaceNames(ctx.profile);
-    var address = mac.fromSeed(ctx.profile.macSeed, order.indexOf(name));
+    var address = mac.fromSeed(ctx.profile.macSeed, order.indexOf(modelConfig.parentOf(name)));
     var rate = bwDly(typeDef);
     var cn = ctx.lab.counters(name);
 
@@ -124,6 +124,13 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
     if (ifc.ip) lines.push('  Internet address is ' + ifc.ip.address + '/' + ip.maskToPrefix(ifc.ip.mask));
     lines.push('  MTU 1500 bytes, BW ' + rate.bw + ' Kbit, DLY ' + rate.dly + ' usec,');
     lines.push('     reliability 255/255, txload 1/255, rxload 1/255');
+    if (modelConfig.isSubinterface(name)) {
+      var tag = ifc.encapsulation;
+      lines.push(tag ? '  Encapsulation 802.1Q Virtual LAN, Vlan ID  ' + tag.vlan + '.' : '  Encapsulation ARPA, loopback not set');
+      lines.push('  ARP type: ARPA, ARP Timeout 04:00:00, ');
+      lines.push('  Last clearing of "show interface" counters never');
+      return lines;
+    }
     lines.push('  Encapsulation ARPA, loopback not set');
     lines.push('  Keepalive set (10 sec)');
     lines.push('  ' + duplexSpeedLabel(ifc) + ', media type is RJ45');
@@ -157,7 +164,8 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
     pipe: true,
     help: { interfaces: 'Interface status and configuration', '<interface:if>': 'Interface name' },
     run: function (ctx) {
-      var names = ctx.args.if ? [ctx.args.if] : modelConfig.listInterfaceNames(ctx.profile);
+      var names = ctx.args.if ? [ctx.args.if] : modelConfig.interfaceNames(ctx.profile, ctx.config);
+      if (ctx.args.if && !ctx.config.interfaces[ctx.args.if]) { ctx.out.print("% Invalid input detected at '^' marker."); return; }
       var lines = [];
       names.forEach(function (name, i) {
         if (i > 0) lines.push('');

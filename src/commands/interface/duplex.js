@@ -20,7 +20,7 @@ CT.define('commands/interface/duplex', ['model/config'], function (modelConfig) 
       order: 60,
       lines: function (ifc, name, profile) {
         var typeDef = modelConfig.typeDefForName(name, profile);
-        if (typeDef && typeDef.virtual) return [];
+        if (typeDef && typeDef.virtual || modelConfig.isSubinterface(name)) return [];
         if (ifc.duplex === 'auto' && !profile.defaults.renderSpeedDuplexAuto) return [];
         return [' duplex ' + ifc.duplex];
       }

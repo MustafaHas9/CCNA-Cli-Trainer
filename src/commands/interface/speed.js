@@ -22,7 +22,7 @@ CT.define('commands/interface/speed', ['model/config'], function (modelConfig) {
       order: 62,
       lines: function (ifc, name, profile) {
         var typeDef = modelConfig.typeDefForName(name, profile);
-        if (typeDef && typeDef.virtual) return [];
+        if (typeDef && typeDef.virtual || modelConfig.isSubinterface(name)) return [];
         if (ifc.speed === 'auto' && !profile.defaults.renderSpeedDuplexAuto) return [];
         return [' speed ' + ifc.speed];
       }

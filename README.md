@@ -7,6 +7,12 @@ course. The build is one `.html` file you open in Microsoft Edge: no install, no
 
 Version 1.0.0. What works today:
 
+- Routing: `ip route` (next hop, exit interface, default and floating routes), `show ip route`, `traceroute`, and ping
+  forwarded across routers.
+- VLANs: the VLAN database, access ports, 802.1Q trunks (native and allowed VLANs), DTP, `show vlan brief`,
+  `show interfaces trunk` and `show interfaces switchport`.
+- Router on a stick: subinterfaces with `encapsulation dot1q`.
+- The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
   `copy`/`write`/`erase`/`reload`, interfaces and `interface range`, SVIs and `ip default-gateway`, passwords and
@@ -14,12 +20,13 @@ Version 1.0.0. What works today:
 - The lab behaves like a network: link up/down with speed and duplex negotiation (and mismatch errors), console
   messages on both devices, CDP, ping and ARP, and the switch's MAC address table.
 - A topology picture with live link lights and one terminal per device.
-- **Challenges:** 47 configuration, troubleshooting and command-recall tasks for course Days 4, 6, 8 and 9, each with
-  hints, automatic checking, a solution and an explanation. A spaced-repetition review queue and a Progress tab track
+- **Challenges:** configuration, troubleshooting and command-recall tasks for course Days 4, 6, 8, 9, 11 and 16 to 19,
+  each with hints, automatic checking, a solution and an explanation. A spaced-repetition review queue and a Progress tab track
   what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: routing, VLANs and later course days.
+Not built yet: VTP, spanning tree, EtherChannel, dynamic routing, layer 3 switching, ACLs, NAT, DHCP and the later
+course days.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or
 protocols. Output follows Packet Tracer / IOS 15.x as closely as practical, but is not guaranteed identical.

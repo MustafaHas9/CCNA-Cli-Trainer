@@ -1,5 +1,5 @@
 // src/sim/cdp.js — which CDP neighbours a device can see, and what each entry says (ARCH §9.4). [P2-07]
-CT.define('sim/cdp', ['model/config', 'model/ifname'], function (modelConfig, ifname) {
+CT.define('sim/cdp', ['model/config', 'model/ifname', 'model/vlan'], function (modelConfig, ifname, vlan) {
   'use strict';
 
   var HOLDTIME = 180;
@@ -72,5 +72,25 @@ CT.define('sim/cdp', ['model/config', 'model/ifname'], function (modelConfig, if
     return out;
   }
 
-  return { neighbors: neighbors, mismatchReports: mismatchReports, portSpeaks: portSpeaks };
+  // Trunk ends whose native VLAN differs from the other end's: [{ deviceId, port, vlan, peerHost, peerPort, peerVlan }]
+  function nativeMismatches(lab, derived) {
+    var out = [];
+    lab.links.forEach(function (l) {
+      var ends = [l.a, l.b];
+      if (derived[l.a.device][l.a.port].protocol !== 'up') return;
+      var devices = ends.map(function (e) { return lab.devices[e.device]; });
+      if (!ends.every(function (e, i) { return devices[i].running.interfaces[e.port].switchport && portSpeaks(devices[i], e.port); })) return;
+      var vlans = ends.map(function (e, i) {
+        var sp = devices[i].running.interfaces[e.port].switchport;
+        return vlan.operMode(lab, devices[i], e.port, ends[1 - i]) === 'trunk' ? sp.nativeVlan : sp.accessVlan;
+      });
+      if (vlans[0] === vlans[1]) return;
+      ends.forEach(function (e, i) {
+        out.push({ deviceId: e.device, port: e.port, vlan: vlans[i], peerHost: devices[1 - i].running.hostname, peerPort: ends[1 - i].port, peerVlan: vlans[1 - i] });
+      });
+    });
+    return out;
+  }
+
+  return { nativeMismatches: nativeMismatches, neighbors: neighbors,mismatchReports: mismatchReports, portSpeaks: portSpeaks };
 });

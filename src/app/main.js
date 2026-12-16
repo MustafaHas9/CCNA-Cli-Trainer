@@ -1,7 +1,7 @@
 // src/app/main.js — composition root: single-router sandbox with saved state (ARCHITECTURE §4.1, §7). [P1-01, P1-14, P1-15]
 CT.define('app/main', [
   'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
-  'model/lab', 'content/presets/r1-sw1', 'devices/cisco-2911', 'devices/cisco-2960',
+  'model/lab', 'content/presets/campus', 'devices/cisco-2911', 'devices/cisco-2960',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
   'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog',
   'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view'
@@ -49,7 +49,7 @@ CT.define('app/main', [
       });
       controller.attach(id, ses);
       actions.applySettings(state, ses);
-      sessions.push({ id: id, title: function () { return device.running.hostname; }, session: ses });
+      sessions.push({ id: id, title: function () { return actions.deviceLabel(lab, id); }, session: ses });
     });
 
     var shell = appShell.create(root);
@@ -96,10 +96,10 @@ CT.define('app/main', [
       state: state, persist: persist, showView: showView, onProgress: refreshReview
     });
     var progress = progressView.create(hosts.progress, {
-      summary: function () { return actions.progressSummary(persist, env, state.settings.maxDay); }
+      summary: function () { return actions.progressSummary(persist, env, state.settings.courseDay); }
     });
     function refreshReview() {
-      var n = actions.reviewQueue(persist, env, state.settings.maxDay).length;
+      var n = actions.reviewQueue(persist, env, state.settings.courseDay).length;
       navs.review.button.textContent = 'Review (' + n + ')';
     }
     navs.sandbox = shell.addNav('Sandbox', function () { showView('sandbox'); });
