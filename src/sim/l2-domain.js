@@ -28,7 +28,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 
       var def = modelConfig.typeDefForName(name, device.profile);
       var st = derived[deviceId][name];
       var cfg = device.running.interfaces[name];
-      if (def.kind === 'l2' || !cfg.ipv6 || !st || st.status !== 'up' || st.protocol !== 'up') return;
+      if (((def.kind === 'l2' || def.kind === 'pchan') && cfg.switchport) || !cfg.ipv6 || !st || st.status !== 'up' || st.protocol !== 'up') return;
       var dot1q = cfg.encapsulation;
       if (modelConfig.isSubinterface(name) && !dot1q) return;
       var addrs = addr6.staticAddrs(device, name);
@@ -99,12 +99,10 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 
     while (queue.length) {
       var at = queue.shift();
       var sw = lab.devices[at.device];
-      if (family !== 6) {
-        // The switch's own SVI for this VLAN hears the frame.
-        l3Ifaces(lab, derived, at.device).filter(function (e) { return modelConfig.isSvi(e.iface) && modelConfig.numberOf(e.iface) === at.vlan; }).forEach(function (e) {
-          add(e, at.path.concat([{ device: at.device, inPort: at.inPort, outPort: null, vlan: at.vlan }]));
-        });
-      }
+      // The switch's own SVI for this VLAN hears the frame.
+      layer3(lab, derived, at.device).filter(function (e) { return modelConfig.isSvi(e.iface) && modelConfig.numberOf(e.iface) === at.vlan; }).forEach(function (e) {
+        add(e, at.path.concat([{ device: at.device, inPort: at.inPort, outPort: null, vlan: at.vlan }]));
+      });
       l2PortsUp(lab, derived, at.device).forEach(function (port) {
         if (port === at.inPort) return;
         var peer = derived[at.device][port].peer;

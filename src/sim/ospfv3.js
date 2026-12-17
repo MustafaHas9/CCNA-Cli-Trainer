@@ -57,7 +57,7 @@ CT.define('sim/ospfv3', ['sim/l2-domain', 'sim/ipv6-addr', 'model/config', 'util
     var info = {};
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
-      if (device.profile.kind !== 'router' || !device.running.ospfv3 || !routing(device)) return;
+      if (!(device.profile.kind === 'router' || device.profile.l3) || !device.running.ospfv3 || !routing(device)) return;
       var proc = device.running.ospfv3;
       var hasDefault = ((device.running.ipv6 && device.running.ipv6.routes) || []).some(function (r) { return r.len === 0; });
       info[id] = {

@@ -2,7 +2,7 @@
 CT.define('commands/global/ipv6', ['util/ipv6'], function (v6) {
   'use strict';
 
-  var ROUTER = { deviceKinds: ['router'], routerOnly: true };
+  var ROUTER = { deviceKinds: ['router'] };
   var HELP = {
     ipv6: 'Global IPv6 configuration commands', 'unicast-routing': 'Enable unicast routing', cef: 'Cisco Express Forwarding for IPv6', route: 'Configure static routes',
     '<ipv6prefix:prefix>': 'IPv6 prefix', '<interface:if>': 'Interface name', '<ipv6:next>': 'IPv6 address of next-hop', '<number(1-254):ad>': 'Distance metric for this route'
@@ -41,7 +41,11 @@ CT.define('commands/global/ipv6', ['util/ipv6'], function (v6) {
   return [
     {
       id: 'global.ipv6.unicast-routing', modes: ['global-config'], scope: ROUTER, syntax: 'ipv6 unicast-routing', help: HELP, no: { syntax: 'ipv6 unicast-routing' },
-      render: { section: 'ipv6-cef', order: 10, lines: function (tree) { return tree.ipv6 && tree.ipv6.unicastRouting ? ['ipv6 unicast-routing', 'ipv6 cef'] : ['no ipv6 cef']; } },
+      render: { section: 'ipv6-cef', order: 10, lines: function (tree) { 
+        var on = tree.ipv6 && tree.ipv6.unicastRouting;
+        if (typeof tree.ipRouting === 'boolean') return on ? ['ipv6 unicast-routing'] : []; // a multilayer switch prints neither ipv6 cef line
+        return on ? ['ipv6 unicast-routing', 'ipv6 cef'] : ['no ipv6 cef'];
+      } },
       examples: ['ipv6 unicast-routing'],
       run: function (ctx) { ctx.config.ipv6.unicastRouting = !ctx.negated; ctx.configChanged('config'); }
     },

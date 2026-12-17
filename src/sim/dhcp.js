@@ -54,6 +54,9 @@ CT.define('sim/dhcp', ['sim/l2-domain', 'sim/arp', 'sim/ping', 'model/ifname', '
     return null;
   }
 
+  // Routers, and multilayer switches (SVIs and routed ports), run DHCP servers, relays and clients.
+  function capable(device) { return device.profile.kind === 'router' || !!device.profile.l3; }
+
   // Candidate servers for a client port: [{ device, pool }]; directly attached servers first, then relays.
   function servers(lab, derived, clientId_, ifaceName) {
     var domain = l2.endpointsFrom(lab, derived, { device: clientId_, iface: ifaceName });
@@ -61,14 +64,14 @@ CT.define('sim/dhcp', ['sim/l2-domain', 'sim/arp', 'sim/ping', 'model/ifname', '
     var relayed = [];
     domain.forEach(function (e) {
       var d = lab.devices[e.device];
-      if (d.profile.kind !== 'router') return;
+      if (!capable(d)) return;
       var pool = poolFor(d.running, e.ip);
       if (pool) direct.push({ device: e.device, pool: pool, path: e.path });
       var ifc = d.running.interfaces[e.iface];
       ((ifc && ifc.dhcp && ifc.dhcp.helpers) || []).forEach(function (helper) {
         Object.keys(lab.devices).forEach(function (id) {
           var s = lab.devices[id];
-          if (s.profile.kind !== 'router' || id === e.device) return;
+          if (!capable(s) || id === e.device) return;
           var owns = Object.keys(s.running.interfaces).some(function (n) { return s.running.interfaces[n].ip && s.running.interfaces[n].ip.address === helper; });
           var relayPool = owns && poolFor(s.running, e.ip);
           // the request must reach the server, and the server's reply must find its way back to the relay's address
@@ -97,7 +100,7 @@ CT.define('sim/dhcp', ['sim/l2-domain', 'sim/arp', 'sim/ping', 'model/ifname', '
     var sw = lab.devices[switchId];
     Object.keys(lab.devices).forEach(function (id) {
       var client = lab.devices[id];
-      if (client.profile.kind !== 'router') return;
+      if (!capable(client)) return;
       Object.keys(client.runtime.dhcpLease || {}).forEach(function (name) {
         var lease = client.runtime.dhcpLease[name];
         var cfg = client.running.interfaces[name];
@@ -132,7 +135,7 @@ CT.define('sim/dhcp', ['sim/l2-domain', 'sim/arp', 'sim/ping', 'model/ifname', '
     var result = { changed: false, waiting: false, events: [] };
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
-      if (device.profile.kind !== 'router') return;
+      if (!capable(device)) return;
       Object.keys(device.running.interfaces).forEach(function (name) {
         var cfg = device.running.interfaces[name];
         if (!cfg.dhcp) return;

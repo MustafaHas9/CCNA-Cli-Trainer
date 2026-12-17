@@ -2,7 +2,7 @@
 CT.define('commands/interface/ospfv3', [], function () {
   'use strict';
 
-  var SCOPE = { ifKinds: ['routed', 'subif', 'loopback'], routerOnly: true };
+  var SCOPE = { ifKinds: ['routed', 'subif', 'loopback', 'svi'], needL3For: ['svi'] };
   var IP = { ipv6: 'IPv6 interface subcommands', ospf: 'OSPF interface commands' };
 
   function spec(id, syntax, help, noSyntax, order, line, example, run) {

@@ -2,7 +2,7 @@
 CT.define('commands/interface/dhcp', [], function () {
   'use strict';
 
-  var ROUTED = { ifKinds: ['routed', 'subif'] };
+  var ROUTED = { ifKinds: ['routed', 'svi', 'subif'], needL3For: ['svi'] };
   var IP = { ip: 'Interface Internet Protocol config commands' };
 
   return [
@@ -23,7 +23,7 @@ CT.define('commands/interface/dhcp', [], function () {
       }
     },
     {
-      id: 'if.ip.helper-address', modes: ['config-if', 'config-if-range'], scope: { ifKinds: ['routed', 'svi', 'subif', 'loopback'] }, altScope: { 'helper-address': ROUTED },
+      id: 'if.ip.helper-address', modes: ['config-if', 'config-if-range'], scope: { ifKinds: ['routed', 'svi', 'subif', 'loopback'], needL3For: ['svi'] }, altScope: { 'helper-address': ROUTED },
       syntax: 'ip helper-address <ipv4:server>',
       help: Object.assign({ 'helper-address': 'Specify a destination address for UDP broadcasts', '<ipv4:server>': 'IP destination address' }, IP),
       no: { syntax: 'ip helper-address <ipv4:server>' },

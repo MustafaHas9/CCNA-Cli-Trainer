@@ -49,6 +49,7 @@ Version 1.0.0. What works today:
 - OSPF NSSA: area N nssa [default-information-originate] [no-summary], type 7 defaults (O*N2 inside the area, translated to O*E2 by the ABR for other areas), totally NSSA, stub/NSSA hello mismatch, show ip ospf area text. Challenge Day 60.
 - VRRP and GLBP: group election with state messages, virtual MACs (0000.5e00.01XX and 0007.b400.XXYY), VRRP owner priority 255 / preemption by default / timers / authentication / tracking, GLBP AVG and forwarders with round-robin, weighted and host-dependent load balancing, show vrrp/glbp [brief]. Challenge Day 61.
 - Layer 3 EtherChannel on the 3560: routed Port-channels (no switchport members, channel-group, IP address on the Port-channel, OSPF over it), show etherchannel summary (RU/RD flags), detail and port-channel. Challenge Day 62 (preset l3-channel).
+- Multilayer extras: DHCP server, relay (ip helper-address on SVIs) and client on the 3560, IPv6 (ipv6 unicast-routing, SVI/routed-port addresses, ND) and OSPFv3 on the 3560. NAT stays unavailable (the real 3560 has none). Challenge Day 63.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
