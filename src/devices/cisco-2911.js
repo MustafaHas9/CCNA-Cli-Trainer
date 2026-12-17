@@ -86,6 +86,7 @@ CT.define('devices/cisco-2911', [], function () {
       'ip classless',
       '{{ip-routes}}',
       '{{ipv6-routes}}',
+      '{{ospfv3}}',
       '!',
       'ip flow-export version 9',
       '!',

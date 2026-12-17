@@ -56,6 +56,7 @@ CT.define('model/config', [], function () {
     var cfg = defaultInterfaceConfig(null);
     cfg.ospf = defaultOspf();
     cfg.ipv6 = defaultIpv6();
+    cfg.ospf3 = defaultOspf3();
     return cfg;
   }
 
@@ -63,6 +64,7 @@ CT.define('model/config', [], function () {
   // HSRP: version 1 or 2, groups { number: { ip, priority, preempt, delay, hello, hold, auth, name, tracks: [{ id, decrement }] } }.
   function defaultHsrp() { return { version: 1, groups: {} }; }
   // IPv6 on an interface: enabled (ipv6 enable), addresses [{ addr, len, eui64, linkLocal }], autoconfig (SLAAC) false | { defaultRoute }.
+  function defaultOspf3() { return { pid: null, area: null, cost: null, priority: 1, hello: null, dead: null, network: null }; }
   function defaultIpv6() { return { enabled: false, addresses: [], autoconfig: false }; }
   function defaultSpanningTree() { return { cost: null, priority: 128, portfast: false, bpduguard: null }; } // bpduguard: null = follow the global default
   // Port security: macs [{ mac, sticky }] are the configured (static) and sticky addresses; aging.time in minutes (0 = never).
@@ -95,6 +97,7 @@ CT.define('model/config', [], function () {
     cfg.nat = null;
     cfg.hsrp = defaultHsrp();
     cfg.ipv6 = defaultIpv6();
+    cfg.ospf3 = defaultOspf3();
     return cfg;
   }
 
@@ -135,6 +138,7 @@ CT.define('model/config', [], function () {
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
     if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; cfg.hsrp = defaultHsrp(); } // nat: 'inside' | 'outside'
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ipv6 = defaultIpv6();
+    if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf3 = defaultOspf3();
     return cfg;
   }
 
@@ -186,6 +190,8 @@ CT.define('model/config', [], function () {
       tree.tracks = [];
       // IPv6: unicastRouting, routes [{ prefix, len, next, iface, ad }] ('2001:DB8::' and a next hop or interface).
       tree.ipv6 = { unicastRouting: false, routes: [] };
+      // OSPFv3 (ipv6 router ospf): { pid, routerId, passive: [], passiveDefault, nonPassive: [], defaultOriginate, refBw } or null.
+      tree.ospfv3 = null;
       // DHCP server: excluded [{ low, high }], pools [{ name, network, mask, routers: [], dns: [], domain, lease: { days, hours, minutes } | 'infinite' | null }].
       tree.dhcp = { excluded: [], pools: [] };
     }

@@ -5,7 +5,7 @@
 CT.define('commands/global/exit-end', [], function () {
   'use strict';
 
-  var CONFIG_MODES = ['global-config', 'config-if', 'config-if-range', 'config-line', 'config-vlan', 'config-router', 'config-std-nacl', 'config-ext-nacl', 'config-dhcp', 'config-track'];
+  var CONFIG_MODES = ['global-config', 'config-if', 'config-if-range', 'config-line', 'config-vlan', 'config-router', 'config-rtr', 'config-std-nacl', 'config-ext-nacl', 'config-dhcp', 'config-track'];
   var SYS_CONFIG_I = '%SYS-5-CONFIG_I: Configured from console by console';
 
   return [

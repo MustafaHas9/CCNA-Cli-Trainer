@@ -1,5 +1,5 @@
 // src/sim/ipv6.js — IPv6 addresses (incl. SLAAC), the routing table, neighbour discovery and ping paths. [P4-15]
-CT.define('sim/ipv6', ['sim/l2-domain', 'sim/ipv6-addr', 'sim/arp', 'util/ipv6', 'model/config'], function (l2, addr6, arp, v6, modelConfig) {
+CT.define('sim/ipv6', ['sim/l2-domain', 'sim/ipv6-addr', 'sim/arp', 'sim/ospfv3', 'util/ipv6', 'model/config'], function (l2, addr6, arp, ospfv3, v6, modelConfig) {
   'use strict';
 
   var MAX_HOPS = 16;
@@ -66,6 +66,13 @@ CT.define('sim/ipv6', ['sim/l2-domain', 'sim/ipv6-addr', 'sim/arp', 'util/ipv6',
         iface = on.iface;
       }
       out.push({ code: 'S', prefix: prefix, len: r.len, iface: iface, via: next, ad: r.ad || 1, metric: 0, explicitIface: !!r.iface });
+    });
+    // OSPFv3 routes (distance 110) lose to connected and to statics with a lower or equal distance.
+    var learned = ospfv3.compute(lab, derived)[id];
+    ((learned && learned.routes) || []).forEach(function (o) {
+      var rivals = out.filter(function (r) { return r.len === o.len && v6.equal(r.prefix, o.prefix) && r.code !== 'L'; });
+      if (rivals.some(function (r) { return r.code === 'C' || r.ad <= ospfv3.AD; })) return;
+      o.hops.forEach(function (h) { out.push({ code: 'O', ext: o.type === 'E2' ? 'E2' : null, prefix: o.prefix, len: o.len, iface: h.iface, via: h.via, ad: ospfv3.AD, metric: o.cost, explicitIface: true }); });
     });
     out.sort(function (a, b) {
       for (var i = 0; i < 8; i++) if (a.prefix[i] !== b.prefix[i]) return a.prefix[i] - b.prefix[i];

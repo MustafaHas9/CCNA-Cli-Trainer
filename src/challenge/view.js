@@ -1,7 +1,7 @@
 // src/challenge/view.js — the read-only window validators use to look at a running challenge lab (ARCH §8.3). [P3-02]
 CT.define('challenge/view', [
-  'engine/matcher', 'engine/tokenizer', 'engine/running-config', 'sim/derive', 'sim/ping', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/routing', 'sim/ntp', 'model/ifname'
-], function (matcher, tokenizer, runningConfig, derive, ping, stp, channel, ospf, routing, ntp, ifname) {
+  'engine/matcher', 'engine/tokenizer', 'engine/running-config', 'sim/derive', 'sim/ping', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/ipv6', 'sim/routing', 'sim/ntp', 'model/ifname'
+], function (matcher, tokenizer, runningConfig, derive, ping, stp, channel, ospf, ospfv3, ipv6, routing, ntp, ifname) {
   'use strict';
 
   // opts: { lab, deviceId(role), registry, facade(role) (the controller's ctx.lab for that device), modeOf(role) }
@@ -54,6 +54,8 @@ CT.define('challenge/view', [
       stp: function (role, vlanId) { return stp.instance(lab, derive.deriveLab(lab), vlanId)[opts.deviceId(role)] || null; },
       // One router's OSPF state and its routing table.
       ospf: function (role) { return ospf.compute(lab, derive.deriveLab(lab))[opts.deviceId(role)] || null; },
+      ospfv3: function (role) { return ospfv3.compute(lab, derive.deriveLab(lab))[opts.deviceId(role)] || null; },
+      ipv6Table: function (role) { return ipv6.table(lab, derive.deriveLab(lab), opts.deviceId(role)); },
       routes: function (role) { return routing.table(lab, derive.deriveLab(lab), opts.deviceId(role)); },
       // NTP state of one device: { synced, stratum, reference, assocs }.
       ntp: function (role) { return ntp.status(lab, derive.deriveLab(lab), opts.deviceId(role), 0); },

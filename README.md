@@ -37,6 +37,8 @@ Version 1.0.0. What works today:
   incumbent stickiness, state-change messages, failover for hosts using the virtual gateway, show standby [brief], show track. Challenge Day 52.
 - IPv6 basics: ipv6 unicast-routing, global/EUI-64/link-local addresses, ipv6 enable, SLAAC (address autoconfig [default]), static IPv6 routes,
   ND neighbor cache, ping ipv6, show ipv6 interface [brief], show ipv6 route, show ipv6 neighbors. Challenge Day 53.
+- OSPFv3: ipv6 router ospf (router-id, passive-interface, default-information originate, auto-cost), per-interface ipv6 ospf <pid> area / cost / priority / timers / network type,
+  adjacencies over link-local addresses, DR/BDR election, intra-area and OE2 default routes in show ipv6 route, show ipv6 ospf [neighbor|interface [brief]], show ipv6 protocols. Challenge Day 54.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,

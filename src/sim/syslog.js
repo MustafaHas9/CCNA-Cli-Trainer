@@ -28,5 +28,9 @@ CT.define('sim/syslog', [], function () {
     return '%OSPF-5-ADJCHG: Process ' + pid + ', Nbr ' + neighborId + ' on ' + ifcName + ' from ' + from + ' to ' + to + ', ' + reason;
   }
 
-  return { ospfAdjacency: ospfAdjacency, nativeMismatch: nativeMismatch, linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
+  function ospfv3Adjacency(pid, neighborId, ifcName, from, to, reason) {
+    return '%OSPFv3-5-ADJCHG: Process ' + pid + ', Nbr ' + neighborId + ' on ' + ifcName + ' from ' + from + ' to ' + to + ', ' + reason;
+  }
+
+  return { ospfAdjacency: ospfAdjacency, ospfv3Adjacency: ospfv3Adjacency, nativeMismatch: nativeMismatch, linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
 });

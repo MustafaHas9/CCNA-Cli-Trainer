@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, ipv6Sim, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig, v6) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, vlan, runningConfig, configLoader, modelConfig, v6) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -144,9 +144,10 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           else later(id, e.text, e.delayMs);
         });
       });
-      // OSPF adjacencies reaching or leaving FULL are announced on the console.
-      var oldOspf = ospf.compute(lab, prev);
-      var newOspf = ospf.compute(lab, next);
+      // OSPF adjacencies reaching or leaving FULL are announced on the console (OSPFv2 first, then OSPFv3).
+      [{ sim: ospf, say: syslog.ospfAdjacency }, { sim: ospfv3, say: syslog.ospfv3Adjacency }].forEach(function (proto) {
+      var oldOspf = proto.sim.compute(lab, prev);
+      var newOspf = proto.sim.compute(lab, next);
       Object.keys(lab.devices).forEach(function (id) {
         if (id === opts.quiet) return;
         function full(table) {
@@ -158,13 +159,14 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         var after = full(newOspf);
         var pid = (newOspf[id] || oldOspf[id] || {}).pid;
         Object.keys(after).forEach(function (k) {
-          if (!before[k]) later(id, syslog.ospfAdjacency(pid, after[k].rid, after[k].iface, 'LOADING', 'FULL', 'Loading Done'), ADJACENCY_UP_DELAY_MS);
+          if (!before[k]) later(id, proto.say(pid, after[k].rid, after[k].iface, 'LOADING', 'FULL', 'Loading Done'), ADJACENCY_UP_DELAY_MS);
         });
         Object.keys(before).forEach(function (k) {
           if (after[k]) return;
           var down = !next[id][before[k].iface] || next[id][before[k].iface].protocol !== 'up';
-          later(id, syslog.ospfAdjacency(pid, before[k].rid, before[k].iface, 'FULL', 'DOWN', down ? 'Neighbor Down: Interface down or detached' : 'Neighbor Down: Dead timer expired'), down ? 0 : DEAD_TIMER_MS);
+          later(id, proto.say(pid, before[k].rid, before[k].iface, 'FULL', 'DOWN', down ? 'Neighbor Down: Interface down or detached' : 'Neighbor Down: Dead timer expired'), down ? 0 : DEAD_TIMER_MS);
         });
+      });
       });
       trackMismatch(next);
       trackLearned(next);
@@ -275,6 +277,9 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           if (info) info.neighbors.forEach(function (n) { n.upFor = now() - device.runtime.neighborSeen[n.iface + '|' + n.rid]; });
           return { info: info, now: now() };
         },
+        ospfv3RouterId: function (deviceId) { var i = ospfv3.compute(lab, derive.deriveLab(lab))[deviceId]; return i ? i.rid : null; },
+        // This router's OSPFv3 view (sim/ospfv3.js) and the current time, for timers.
+        ospfv3: function () { return { info: ospfv3.compute(lab, derive.deriveLab(lab))[id] || null, now: now() }; },
         arpTable: function () { return arp.table(device, now()); },
         // The switch's dynamic MAC table: [{ vlan, mac, port, learnedAt }].
         macTable: function () {
