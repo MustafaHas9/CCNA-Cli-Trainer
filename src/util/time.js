@@ -41,5 +41,12 @@ CT.define('util/time', [], function () {
     return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate()) + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes());
   }
 
-  return { uptime: uptime, ptClock: ptClock, stamp: stamp };
+  // "Mar 02 1993 12:00 AM", as DHCP lease expirations are printed.
+  function dhcpStamp(ms) {
+    var d = new Date(EPOCH_MS + ms);
+    var h = d.getUTCHours();
+    return MONTHS[d.getUTCMonth()] + ' ' + pad2(d.getUTCDate()) + ' ' + d.getUTCFullYear() + ' ' + pad2(h % 12 === 0 ? 12 : h % 12) + ':' + pad2(d.getUTCMinutes()) + (h < 12 ? ' AM' : ' PM');
+  }
+
+  return { uptime: uptime, ptClock: ptClock, stamp: stamp, dhcpStamp: dhcpStamp };
 });

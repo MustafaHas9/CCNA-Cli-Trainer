@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/nat', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, natSim, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -9,6 +9,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
   var LINEPROTO_UP_DELAY_MS = 1000;
   var ADJACENCY_UP_DELAY_MS = 4000;  // hello exchange and database sync
   var DEAD_TIMER_MS = 40000;
+  var DHCP_RETRY_MS = 3100;   // just after the client's offer wait
 
   // createLab(lab, registry, clock) -> { forDevice(id) -> { lab, hooks }, attach(id, session) }.
   // A change on one device is diffed across the whole lab: the device's own messages join the burst of the
@@ -99,8 +100,21 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
 
     // opts: { source, log } the device whose command changed things; { quiet } a rebooting device says nothing;
     // { boot } a device that just finished booting.
+    var dhcpTimer = false;
+
     function publish(opts) {
       var next = derive.deriveLab(lab);
+      // DHCP clients get (or lose) their addresses; that can change links' layer 3, so derive again until it settles.
+      for (var round = 0; round < 4; round++) {
+        var leased = dhcp.reconcile(lab, next, now());
+        leased.events.forEach(function (e) { later(e.device, e.text, 0); });
+        if (leased.waiting && clock && !dhcpTimer) {
+          dhcpTimer = true;
+          clock.schedule(DHCP_RETRY_MS, function () { dhcpTimer = false; publish({}); });
+        }
+        if (!leased.changed) break;
+        next = derive.deriveLab(lab);
+      }
       Object.keys(lab.devices).forEach(function (id) {
         if (id === opts.quiet) return;
         var dev = lab.devices[id];
@@ -181,6 +195,8 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           return { statics: device.running.nat.static, entries: live, hits: state.hits, misses: state.misses, expired: state.expired, peak: state.peak, peakAgo: now() - state.peakAt };
         },
         clearNat: function () { if (device.runtime.nat) device.runtime.nat.entries = []; },
+        // This server's bindings (address, client MAC and identifier, expiry) and this client's leases.
+        dhcpBindings: function () { return (device.runtime.dhcpBindings || []).filter(function (b) { return b.end > now(); }); },
         aclHits: function () { return device.runtime.aclHits || {}; },
         clearAclHits: function (name) { if (!name) device.runtime.aclHits = {}; else if (device.runtime.aclHits) delete device.runtime.aclHits[name]; },
         commitPing: function (plan, count) {

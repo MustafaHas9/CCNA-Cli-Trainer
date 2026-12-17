@@ -69,6 +69,7 @@ CT.define('devices/cisco-2911', [], function () {
       '!', '!', '!',
       '{{enable}}',
       '!', '!', '!', '!', '!',
+      '{{dhcp}}',
       '{{ip-global}}',
       'ip cef',
       'no ipv6 cef',

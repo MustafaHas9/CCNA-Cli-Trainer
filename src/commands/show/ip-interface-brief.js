@@ -27,7 +27,7 @@ CT.define('commands/show/ip-interface-brief', ['util/text', 'model/config'], fun
           name,
           ifc.ip ? ifc.ip.address : 'unassigned',
           'YES',
-          ifc.ip || typeDefOf(name, ctx.profile).kind === 'l2' ? 'manual' : 'unset', // 2960 ports: "manual" [V]
+          ifc.dhcp && ifc.dhcp.client ? 'DHCP' : (ifc.ip ? (ifc.ip.method === 'DHCP' ? 'DHCP' : 'manual') : (typeDefOf(name, ctx.profile).kind === 'l2' ? 'manual' : 'unset')), // 2960 ports: "manual" [V]
           derived.status,
           derived.protocol
         ]));

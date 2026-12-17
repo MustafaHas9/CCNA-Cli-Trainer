@@ -124,7 +124,7 @@ CT.define('model/config', [], function () {
       cdp: true
     };
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
-    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; } // nat: 'inside' | 'outside'
+    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; } // nat: 'inside' | 'outside'
     return cfg;
   }
 
@@ -161,6 +161,8 @@ CT.define('model/config', [], function () {
       tree.acls = [];
       // NAT: pools [{ name, start, end, mask }], static [{ local, global }], rules [{ acl, pool | interface, overload }].
       tree.nat = { pools: [], static: [], rules: [] };
+      // DHCP server: excluded [{ low, high }], pools [{ name, network, mask, routers: [], dns: [], domain, lease: { days, hours, minutes } | 'infinite' | null }].
+      tree.dhcp = { excluded: [], pools: [] };
     }
 
     listInterfaceNames(profile).forEach(function (name) {

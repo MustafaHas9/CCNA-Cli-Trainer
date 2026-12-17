@@ -32,6 +32,7 @@ CT.define('commands/interface/ip-address', ['util/ip', 'model/config'], function
       lines: function (ifc, name, profile) {
         var typeDef = modelConfig.typeDefForName(name, profile);
         if (typeDef && (typeDef.kind === 'l2' || typeDef.kind === 'pchan')) return [];
+        if (ifc.dhcp && ifc.dhcp.client) return [' ip address dhcp'];
         return ifc.ip ? [' ip address ' + ifc.ip.address + ' ' + ifc.ip.mask] : [' no ip address'];
       }
     },
@@ -39,7 +40,7 @@ CT.define('commands/interface/ip-address', ['util/ip', 'model/config'], function
     run: function (ctx) {
       var names = ctx.modeContext.interfaces;
       if (ctx.negated) {
-        names.forEach(function (name) { ctx.config.interfaces[name].ip = null; });
+        names.forEach(function (name) { ctx.config.interfaces[name].ip = null; if (ctx.config.interfaces[name].dhcp) ctx.config.interfaces[name].dhcp.client = false; });
         ctx.configChanged('config');
         return;
       }
@@ -71,6 +72,7 @@ CT.define('commands/interface/ip-address', ['util/ip', 'model/config'], function
 
       names.forEach(function (name) {
         ctx.config.interfaces[name].ip = { address: address, mask: mask, method: 'manual' };
+        if (ctx.config.interfaces[name].dhcp) ctx.config.interfaces[name].dhcp.client = false;
       });
       ctx.configChanged('config');
     }

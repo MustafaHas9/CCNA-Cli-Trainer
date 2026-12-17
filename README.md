@@ -25,6 +25,8 @@ Version 1.0.0. What works today:
   show ip interface, ping with source/repeat, traceroute !A. Challenge Days 34-35.
 - NAT: ip nat inside/outside, static mappings, pools, overload (PAT, interface or pool), translation table with ICMP flows,
   show ip nat translations/statistics, clear ip nat translation *. Challenge Days 37-38.
+- DHCP: excluded addresses and pools (network, default-router, dns-server, domain-name, lease), ip address dhcp clients,
+  ip helper-address relay with a reachability check, show ip dhcp binding/pool, default route with AD 254. Challenge Day 28.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
@@ -38,7 +40,7 @@ Version 1.0.0. What works today:
   what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: VTP, BPDU guard and the other spanning tree guards, layer 3 EtherChannel and show etherchannel detail, multi-area OSPF and other routing protocols, layer 3 switching, DHCP and the later
+Not built yet: VTP, BPDU guard and the other spanning tree guards, layer 3 EtherChannel and show etherchannel detail, multi-area OSPF and other routing protocols, layer 3 switching and the later
 course days.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or

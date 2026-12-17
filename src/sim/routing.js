@@ -39,6 +39,14 @@ CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'util/ip'], function (l2,
     var connected = {};
     routes.forEach(function (r) { connected[r.network + '/' + r.mask] = true; });
     var pending = (device.running.ip.routes || []).filter(function (s) { return !connected[s.network + '/' + s.mask]; });
+    // A DHCP server's default-router becomes a default route with distance 254.
+    var leases = device.runtime.dhcpLease || {};
+    Object.keys(leases).forEach(function (name) {
+      var cfg = device.running.interfaces[name];
+      if (leases[name].router && cfg && cfg.ip && cfg.ip.method === 'DHCP' && upIfaces[name] && !connected['0.0.0.0/0.0.0.0']) {
+        pending.push({ network: '0.0.0.0', mask: '0.0.0.0', nextHop: leases[name].router, iface: null, ad: 254 });
+      }
+    });
 
     var installed = {}; // "network/mask" -> the distance already installed for it
     var progress = true;
