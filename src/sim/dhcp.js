@@ -63,7 +63,7 @@ CT.define('sim/dhcp', ['sim/l2-domain', 'sim/arp', 'sim/ping', 'model/ifname', '
       var d = lab.devices[e.device];
       if (d.profile.kind !== 'router') return;
       var pool = poolFor(d.running, e.ip);
-      if (pool) direct.push({ device: e.device, pool: pool });
+      if (pool) direct.push({ device: e.device, pool: pool, path: e.path });
       var ifc = d.running.interfaces[e.iface];
       ((ifc && ifc.dhcp && ifc.dhcp.helpers) || []).forEach(function (helper) {
         Object.keys(lab.devices).forEach(function (id) {
@@ -72,11 +72,49 @@ CT.define('sim/dhcp', ['sim/l2-domain', 'sim/arp', 'sim/ping', 'model/ifname', '
           var owns = Object.keys(s.running.interfaces).some(function (n) { return s.running.interfaces[n].ip && s.running.interfaces[n].ip.address === helper; });
           var relayPool = owns && poolFor(s.running, e.ip);
           // the request must reach the server, and the server's reply must find its way back to the relay's address
-          if (relayPool && ping.plan(lab, derived, e.device, helper).reachable && ping.plan(lab, derived, id, e.ip).reachable) relayed.push({ device: id, pool: relayPool });
+          if (relayPool && ping.plan(lab, derived, e.device, helper).reachable && ping.plan(lab, derived, id, e.ip).reachable) relayed.push({ device: id, pool: relayPool, path: e.path });
         });
       });
     });
-    return direct.concat(relayed);
+    return direct.concat(relayed).filter(function (c) { return snoopPermits(lab, c.path); });
+  }
+
+  function snoopOn(device, vlanId) { var s = device.running.snooping; return !!(s && s.enabled && s.vlans.indexOf(vlanId) !== -1); }
+
+  // DHCP snooping drops server replies that enter a snooping VLAN on an untrusted port: every switch on the way to
+  // the server must trust the port that faces the server.
+  function snoopPermits(lab, path) {
+    return path.every(function (step) {
+      var sw = lab.devices[step.device];
+      if (!snoopOn(sw, step.vlan) || !step.outPort) return true;
+      return !!(sw.running.interfaces[step.outPort].snoop && sw.running.interfaces[step.outPort].snoop.trust);
+    });
+  }
+
+  // The snooping binding table of one switch: [{ mac, ip, vlan, port, leaseLeft (sec) }], derived from the live leases.
+  function snoopBindings(lab, derived, switchId, now) {
+    var out = [];
+    var sw = lab.devices[switchId];
+    Object.keys(lab.devices).forEach(function (id) {
+      var client = lab.devices[id];
+      if (client.profile.kind !== 'router') return;
+      Object.keys(client.runtime.dhcpLease || {}).forEach(function (name) {
+        var lease = client.runtime.dhcpLease[name];
+        var cfg = client.running.interfaces[name];
+        if (!cfg || !cfg.ip || cfg.ip.method !== 'DHCP' || lease.end <= now) return;
+        servers(lab, derived, id, name).some(function (c) {
+          if (c.device !== lease.serverDevice || c.pool.name !== lease.pool) return false;
+          c.path.forEach(function (step) {
+            if (step.device !== switchId || !step.inPort || !snoopOn(sw, step.vlan)) return;
+            var port = sw.running.interfaces[step.inPort];
+            if (port.snoop && port.snoop.trust) return;
+            out.push({ mac: arp.ifaceMac(client, name).toLowerCase(), ip: cfg.ip.address, vlan: step.vlan, port: step.inPort, leaseLeft: Math.floor((lease.end - now) / 1000) });
+          });
+          return true;
+        });
+      });
+    });
+    return out;
   }
 
   function release(device, name) {
@@ -124,6 +162,10 @@ CT.define('sim/dhcp', ['sim/l2-domain', 'sim/arp', 'sim/ping', 'model/ifname', '
         result.events.push({ device: id, text: '%DHCP-6-ADDRESS_ASSIGN: Interface ' + name + ' assigned DHCP address ' + binding.ip + ', mask ' + pool.mask + ', hostname ' + device.running.hostname });
       });
     });
+    // Switches keep a snooping table that Dynamic ARP Inspection reads (sim/ping must not depend on this module).
+    Object.keys(lab.devices).forEach(function (id) {
+      if (lab.devices[id].profile.kind === 'switch') lab.devices[id].runtime.snoopTable = snoopBindings(lab, derived, id, now);
+    });
     return result;
   }
 
@@ -134,5 +176,5 @@ CT.define('sim/dhcp', ['sim/l2-domain', 'sim/arp', 'sim/ping', 'model/ifname', '
     return names.length ? ifaces[names[0]].ip.address : null;
   }
 
-  return { reconcile: reconcile, bindings: bindings, clientId: clientId, leaseMs: leaseMs, DAY_MS: DAY_MS };
+  return { reconcile: reconcile, snoopBindings: snoopBindings, bindings: bindings, clientId: clientId, leaseMs: leaseMs, DAY_MS: DAY_MS };
 });

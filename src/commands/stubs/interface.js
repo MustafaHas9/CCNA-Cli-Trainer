@@ -9,7 +9,7 @@ CT.define('commands/stubs/interface', [], function () {
   var SWITCH_ONLY = ['channel-protocol', 'mdix', 'mls', 'spanning-tree', 'storm-control', 'switchport'];
 
   // Not offered on switch front-panel ports, so "ip address" there fails at "ip" (ROADMAP P2-01).
-  var L3_ONLY = ['ipv6'];
+  var L3_ONLY = ['ip', 'ipv6']; // ip is widened to switch ports by the real specs (DHCP snooping); the stub's free text stays L3
 
   function stub(id, keyword, helpText) {
     var spec = {

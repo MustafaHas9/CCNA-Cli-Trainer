@@ -15,6 +15,16 @@ CT.define('challenge/validators/management-rules', [], function () {
       }
     },
     {
+      // The exact line must NOT appear in the running configuration.
+      rule: 'running.lacks',
+      params: { device: 'role', line: 'string' },
+      describe: function (p) { return p.device + ' no longer has the line "' + p.line + '"'; },
+      check: function (view, p) {
+        var hit = view.running(p.device).split('\n').some(function (l) { return l === p.line; });
+        return { pass: !hit, detail: hit ? 'the line is still there' : 'the line is gone' };
+      }
+    },
+    {
       rule: 'ssh.keys',
       params: { device: 'role', 'minBits?': 'int' },
       describe: function (p) { return p.device + ' has an RSA key pair' + (p.minBits ? ' of at least ' + p.minBits + ' bits' : '') + ' (so SSH is enabled)'; },

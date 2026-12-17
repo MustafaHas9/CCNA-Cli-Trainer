@@ -30,6 +30,9 @@ Version 1.0.0. What works today:
 - Management: local users (secret/password, privilege), ip domain-name, RSA keys and SSH (crypto key generate rsa, show ip ssh,
   show crypto key mypubkey rsa), login local, transport input, one-line banners, syslog (logging host/buffered/trap/console), NTP
   (ntp master/server, show ntp status/associations, reachability-based sync), SNMP communities. Challenge Days 41-42.
+- Switch security: port security (maximum, sticky, static addresses, protect/restrict/shutdown, aging), err-disable with recovery,
+  PortFast and BPDU guard, DHCP snooping (trusted ports, rogue-server blocking, binding table), Dynamic ARP Inspection, show port-security,
+  show errdisable recovery. Challenge Days 47-48.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,

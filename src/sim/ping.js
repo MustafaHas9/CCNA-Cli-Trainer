@@ -77,8 +77,29 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'mo
   //      denied (an access list dropped it: { device, iface, dir, name }), hits: [{ device, name, seq }] }
   // 
 // 'nat' ({ now, pending }) switches inside source NAT on; the packet is rewritten as it crosses a NAT router.
+  // Dynamic ARP Inspection: the ARP request from rom and the reply from 	o must match the snooping bindings on every switch
+  // that inspects the VLAN, unless they enter on a trusted port. -> null or { device, vlan } of the switch that dropped one.
+  function daiDrop(lab, path, from, to) {
+    function bound(sw, vlanId, port, e) {
+      var mac = e.mac.toLowerCase();
+      return (sw.runtime.snoopTable || []).some(function (b) { return b.mac === mac && b.ip === e.ip && b.port === port && b.vlan === vlanId; });
+    }
+    for (var i = 0; i < path.length; i++) {
+      var step = path[i];
+      var sw = lab.devices[step.device];
+      if (!sw.running.arpInspect || sw.running.arpInspect.vlans.indexOf(step.vlan) === -1) continue;
+      var checks = [[step.inPort, from], [step.outPort, to]];
+      for (var k = 0; k < checks.length; k++) {
+        var port = checks[k][0];
+        if (!port || sw.running.interfaces[port].snoop.arpTrust) continue;
+        if (!bound(sw, step.vlan, port, checks[k][1])) return { device: step.device, vlan: step.vlan };
+      }
+    }
+    return null;
+  }
+
   function walk(lab, derived, deviceId, target, template, nat) {
-    var result = { ok: false, hops: [], dupAddr: [], noRouteAt: null, firstTarget: null, denied: null, hits: [], pkt: null };
+    var result = { ok: false, hops: [], dupAddr: [], noRouteAt: null, firstTarget: null, denied: null, hits: [], pkt: null, daiDrops: [] };
     var pkt = Object.assign({ dst: target }, template || {});
     result.pkt = pkt;
     var current = deviceId;
@@ -108,6 +129,10 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'mo
       }
       var answerer = answererFor(lab, derived, domain, egress.arpTarget);
       if (!answerer) return result;
+      if (needsArp) {
+        var dropped = daiDrop(lab, answerer.path, from, endpoint(lab, answerer));
+        if (dropped) { result.daiDrops.push(dropped); return result; }
+      }
       result.hops.push({ from: from, to: endpoint(lab, answerer), path: answerer.path, arpTarget: egress.arpTarget, needsArp: needsArp });
       current = answerer.device;
       ingress = answerer.iface;
@@ -124,7 +149,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'mo
   // `unreachable` means a router on the way had no route and said so (IOS prints U.U.U).
   // opts.srcIp: the address the ping is sourced from ("ping X source Y"); default is the egress interface's.
   function plan(lab, derived, sourceId, targetIp, opts) {
-    var result = { reachable: false, unreachable: false, prohibited: false, arpNeeded: false, arpTarget: null, source: null, target: null, hops: [], dupAddr: [], hits: [] };
+    var result = { reachable: false, unreachable: false, prohibited: false, arpNeeded: false, arpTarget: null, source: null, target: null, hops: [], dupAddr: [], hits: [], daiDrops: [] };
     var srcIp = (opts && opts.srcIp) || null;
     var nat = { now: (opts && opts.now) || 0, pending: [] };
     result.nat = nat;
@@ -135,6 +160,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'mo
     result.dupAddr = there.dupAddr;
     result.arpTarget = there.firstTarget;
     result.hits = there.hits.slice();
+    result.daiDrops = there.daiDrops.slice();
     if (there.hops.length) result.source = there.hops[0].from;
     if (!there.ok && !there.noRouteAt && !there.denied) return result;
 
@@ -145,6 +171,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'mo
     // The reply goes to the source address as the far end saw it, which is the translated one when NAT rewrote it.
     var back = walk(lab, derived, replier, there.pkt.src, { proto: 'icmp', icmp: there.ok ? 'echo-reply' : 'unreachable', src: replyFrom }, nat);
     result.hits = result.hits.concat(back.hits);
+    result.daiDrops = result.daiDrops.concat(back.daiDrops);
     if (!back.ok) return result;
 
     if (!there.ok) { result.unreachable = true; result.prohibited = !!there.denied; return result; }

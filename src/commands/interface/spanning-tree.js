@@ -57,6 +57,13 @@ CT.define('commands/interface/spanning-tree', ['model/config'], function (modelC
           });
         }
         each(ctx, function (s) { s.portfast = !ctx.negated; });
-      })
+      }),
+
+    spec('if.spanning-tree.bpduguard', 'spanning-tree bpduguard {enable|disable}:how',
+      { bpduguard: 'Don\'t accept BPDUs on this interface', enable: 'Enable BPDU guard for this interface', disable: 'Disable BPDU guard for this interface' },
+      'spanning-tree bpduguard', 28,
+      function (s) { return s.bpduguard === null || s.bpduguard === undefined ? [] : [' spanning-tree bpduguard ' + (s.bpduguard ? 'enable' : 'disable')]; },
+      'interface FastEthernet0/2\n spanning-tree bpduguard enable',
+      function (ctx) { each(ctx, function (s) { s.bpduguard = ctx.negated ? null : ctx.args.how === 'enable'; }); })
   ];
 });

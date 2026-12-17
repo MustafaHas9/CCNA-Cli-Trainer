@@ -10,6 +10,7 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config', 'm
 
   function firstLine(name, derived) {
     if (derived.status === 'administratively down') return name + ' is administratively down, line protocol is ' + derived.protocol + ' (disabled)';
+    if (derived.errdisabled) return name + ' is down, line protocol is down (err-disabled)';
     if (derived.status === 'up') return name + ' is up, line protocol is ' + derived.protocol + ' (connected)';
     return name + ' is down, line protocol is ' + derived.protocol + ' (notconnect)';
   }

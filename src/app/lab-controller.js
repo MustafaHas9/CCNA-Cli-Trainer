@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -101,6 +101,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
     // opts: { source, log } the device whose command changed things; { quiet } a rebooting device says nothing;
     // { boot } a device that just finished booting.
     var dhcpTimer = false;
+    var secTimer = null;
 
     function publish(opts) {
       var next = derive.deriveLab(lab);
@@ -112,7 +113,13 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           dhcpTimer = true;
           clock.schedule(DHCP_RETRY_MS, function () { dhcpTimer = false; publish({}); });
         }
-        if (!leased.changed) break;
+        var secured = portSec.reconcile(lab, next, now());
+        secured.events.forEach(function (e) { later(e.device, e.text, 0); });
+        if (secured.nextAt !== null && clock && secTimer !== secured.nextAt) {
+          secTimer = secured.nextAt;
+          clock.schedule(secured.nextAt - now() + 50, function () { secTimer = null; publish({}); });
+        }
+        if (!leased.changed && !secured.changed) break;
         next = derive.deriveLab(lab);
       }
       Object.keys(lab.devices).forEach(function (id) {
@@ -188,6 +195,14 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
             counts[h.seq] = (counts[h.seq] || 0) + 1;
           });
         },
+        // Packets Dynamic ARP Inspection dropped on this switch, by VLAN.
+        daiStats: function () { return device.runtime.daiStats || {}; },
+        // DHCP snooping binding table of this switch.
+        snoopBindings: function () { return dhcp.snoopBindings(lab, derive.deriveLab(lab), id, now()); },
+        // Port security: the secure addresses of one port, and its violation counters.
+        secureAddresses: function (port) { return portSec.secureAddresses(device, port, now()); },
+        portSecState: function (port) { return (device.runtime.portSec || {})[port] || null; },
+        errdisabled: function () { return device.runtime.errdisabled || {}; },
         // NTP: which servers answer, and whether this clock is synchronised.
         ntpStatus: function () { return ntpSim.status(lab, derive.deriveLab(lab), id, now()); },
         // This router's NAT table: configured static mappings first, then the live entries, and the counters.
@@ -202,6 +217,10 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         aclHits: function () { return device.runtime.aclHits || {}; },
         clearAclHits: function (name) { if (!name) device.runtime.aclHits = {}; else if (device.runtime.aclHits) delete device.runtime.aclHits[name]; },
         commitPing: function (plan, count) {
+          (plan.daiDrops || []).forEach(function (d) {
+            var stats = lab.devices[d.device].runtime.daiStats || (lab.devices[d.device].runtime.daiStats = {});
+            stats[d.vlan] = (stats[d.vlan] || 0) + (count || 5);
+          });
           var natDevices = {};
           plan.nat.pending.forEach(function (e) { natDevices[e.device] = true; });
           Object.keys(natDevices).forEach(function (deviceId) { natSim.commit(lab, deviceId, plan.nat, count || 5); });
@@ -235,7 +254,16 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         },
         arpTable: function () { return arp.table(device, now()); },
         // The switch's dynamic MAC table: [{ vlan, mac, port, learnedAt }].
-        macTable: function () { return macTable.entries(device, now()); },
+        macTable: function () {
+          var learned = macTable.entries(device, now());
+          if (device.profile.kind !== 'switch') return learned;
+          // Secure addresses show up as static entries; a learned entry for the same address is hidden.
+          var secure = [];
+          modelConfig.listInterfaceNames(device.profile).forEach(function (port) {
+            portSec.secureAddresses(device, port, now()).forEach(function (a) { secure.push({ vlan: a.vlan, mac: a.mac, port: port, static: true }); });
+          });
+          return secure.concat(learned.filter(function (e) { return !secure.some(function (s) { return s.mac === e.mac && s.vlan === e.vlan; }); }));
+        },
         // Operational trunking of a switch port: 'trunk' or 'access'.
         portMode: function (name) {
           var derived = derive.deriveLab(lab);

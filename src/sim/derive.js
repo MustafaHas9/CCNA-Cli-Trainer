@@ -9,10 +9,12 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
     return { status: 'down', protocol: 'down' };
   }
 
+  function errdisabled(device, port) { return !!(device.runtime.errdisabled && device.runtime.errdisabled[port]); }
+
   function endFor(device, port) {
     var ifc = device.running.interfaces[port];
     return {
-      admin: ifc.shutdown ? 'down' : 'up',
+      admin: ifc.shutdown || errdisabled(device, port) ? 'down' : 'up',
       booting: device.runtime.state === 'booting',
       speed: ifc.speed === 'auto' ? 'auto' : Number(ifc.speed), // the speed keyword is stored as typed (a string)
       duplex: ifc.duplex,
@@ -20,14 +22,18 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
     };
   }
 
-  function portState(ifc, link, peer, oper, mismatch) {
+  function portState(ifc, link, peer, oper, mismatch, device, name) {
     var admin = ifc.shutdown ? 'down' : 'up';
+    var errd = admin === 'up' && errdisabled(device, name);
+    var sec = device.runtime.portSec && device.runtime.portSec[name];
     return {
       admin: admin,
       link: link ? 'up' : 'down',
       protocol: link ? 'up' : 'down',
       status: admin === 'down' ? 'administratively down' : (link ? 'up' : 'down'),
-      portStatus: admin === 'down' ? 'disabled' : (link ? 'connected' : 'notconnect'),
+      portStatus: admin === 'down' ? 'disabled' : (errd ? 'err-disabled' : (link ? 'connected' : 'notconnect')),
+      errdisabled: errd,
+      secBlocked: !!(sec && sec.blocked),
       peer: peer,
       oper: oper,
       mismatch: !!mismatch
@@ -80,7 +86,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
         if (up && (!cfg.switchport || vlan.egress(lab, device, name, hit.peer, 1) !== undefined)) anyPortUp = true;
         out[id][name] = portState(device.running.interfaces[name], up,
           hit ? { device: hit.peer.device, port: hit.peer.port } : null,
-          up ? hit.r[hit.side] : null, up && hit.r.mismatch);
+          up ? hit.r[hit.side] : null, up && hit.r.mismatch, device, name);
       });
       anyUp[id] = anyPortUp;
     });

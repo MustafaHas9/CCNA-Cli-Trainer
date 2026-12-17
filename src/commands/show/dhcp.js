@@ -3,6 +3,7 @@ CT.define('commands/show/dhcp', ['util/text', 'util/ip', 'util/time'], function 
   'use strict';
 
   var ROUTER = { deviceKinds: ['router'] };
+  var BOTH = { deviceKinds: ['router', 'switch'] };
   var HELP = { show: 'Show running system information', ip: 'IP information', dhcp: 'Show items in the DHCP database', '<word:name>': 'Pool name' };
 
   // The identifier a router client sends: 00 + "cisco-<mac>-<port>" in hex, four digits to a group.
@@ -59,9 +60,9 @@ CT.define('commands/show/dhcp', ['util/text', 'util/ip', 'util/time'], function 
   }
 
   return [
-    { id: 'show.ip.dhcp.binding', modes: ['user-exec', 'priv-exec'], altScope: { dhcp: ROUTER }, syntax: 'show ip dhcp binding', pipe: true,
+    { id: 'show.ip.dhcp.binding', modes: ['user-exec', 'priv-exec'], altScope: { dhcp: BOTH, binding: ROUTER }, syntax: 'show ip dhcp binding', pipe: true,
       help: Object.assign({ binding: 'DHCP address bindings' }, HELP), run: binding },
-    { id: 'show.ip.dhcp.pool', modes: ['user-exec', 'priv-exec'], altScope: { dhcp: ROUTER }, syntax: 'show ip dhcp pool [<word:name>]', pipe: true,
+    { id: 'show.ip.dhcp.pool', modes: ['user-exec', 'priv-exec'], altScope: { dhcp: BOTH, pool: ROUTER }, syntax: 'show ip dhcp pool [<word:name>]', pipe: true,
       help: Object.assign({ pool: 'DHCP pool information' }, HELP), run: pools }
   ];
 });

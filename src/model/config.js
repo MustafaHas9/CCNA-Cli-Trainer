@@ -59,7 +59,9 @@ CT.define('model/config', [], function () {
   }
 
   function defaultSwitchport() { return { mode: null, accessVlan: 1, nativeVlan: 1, allowed: null }; }
-  function defaultSpanningTree() { return { cost: null, priority: 128, portfast: false }; }
+  function defaultSpanningTree() { return { cost: null, priority: 128, portfast: false, bpduguard: null }; } // bpduguard: null = follow the global default
+  // Port security: macs [{ mac, sticky }] are the configured (static) and sticky addresses; aging.time in minutes (0 = never).
+  function defaultPortSec() { return { enabled: false, max: 1, violation: 'shutdown', sticky: false, macs: [], aging: { time: 0, type: 'absolute' } }; }
 
   function defaultPortChannelConfig() {
     var cfg = defaultInterfaceConfig(null);
@@ -158,7 +160,11 @@ CT.define('model/config', [], function () {
     };
     if (profile.kind === 'switch') {
       tree.ip.defaultGateway = null;
-      tree.stp = { mode: 'pvst', priority: {} }; // priority: VLAN id -> configured bridge priority
+      // DHCP snooping: enabled, vlans [id], option82 (insertion of option 82; 'no ip dhcp snooping information option' turns it off).
+      tree.snooping = { enabled: false, vlans: [], option82: true };
+      tree.arpInspect = { vlans: [] }; // Dynamic ARP Inspection: VLANs where it is on
+      tree.errdisable = { recovery: [], interval: 300 }; // recovery: causes that heal themselves
+      tree.stp = { mode: 'pvst', priority: {}, portfastDefault: false, bpduguardDefault: false }; // priority: VLAN id -> configured bridge priority
     }
     if (profile.kind === 'router') {
       tree.ip.routes = [];
@@ -179,6 +185,8 @@ CT.define('model/config', [], function () {
       if (def && def.kind === 'l2') tree.interfaces[name].switchport = defaultSwitchport();
       if (def && def.kind === 'l2') tree.interfaces[name].channel = null; // { group, mode }
       if (def && def.kind === 'l2') tree.interfaces[name].stp = defaultSpanningTree();
+      if (def && def.kind === 'l2') tree.interfaces[name].portSec = defaultPortSec();
+      if (def && def.kind === 'l2') tree.interfaces[name].snoop = { trust: false, rate: null, arpTrust: false };
     });
 
     (profile.lineBlocks || []).forEach(function (lineKey) {
@@ -205,6 +213,7 @@ CT.define('model/config', [], function () {
     typeDefForName: typeDefForName,
     interfaceScope: interfaceScope,
     defaultInterfaceConfig: defaultInterfaceConfig,
+    defaultPortSec: defaultPortSec,
     defaultLineConfig: defaultLineConfig,
     createDefaultTree: createDefaultTree
   };

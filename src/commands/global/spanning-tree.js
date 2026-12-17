@@ -10,7 +10,10 @@ CT.define('commands/global/spanning-tree', ['model/vlan'], function (vlan) {
   // Running-config lines: one "priority" line per value, listing its VLANs together.
   function lines(tree) {
     if (!tree.stp) return [];
-    var out = ['spanning-tree mode ' + tree.stp.mode, 'spanning-tree extend system-id'];
+    var out = ['spanning-tree mode ' + tree.stp.mode];
+    if (tree.stp.portfastDefault) out.push('spanning-tree portfast default');
+    if (tree.stp.bpduguardDefault) out.push('spanning-tree portfast bpduguard default');
+    out.push('spanning-tree extend system-id');
     var byValue = {};
     Object.keys(tree.stp.priority).map(Number).sort(function (a, b) { return a - b; }).forEach(function (v) {
       var value = tree.stp.priority[v];
@@ -83,6 +86,22 @@ CT.define('commands/global/spanning-tree', ['model/vlan'], function (vlan) {
         });
         ctx.configChanged('config');
       }
+    },
+    {
+      id: 'global.spanning-tree.portfast.default', modes: ['global-config'], scope: SWITCH,
+      syntax: 'spanning-tree portfast default',
+      help: help({ portfast: 'Spanning tree portfast options', default: 'Enable portfast by default on all access ports' }),
+      no: { syntax: 'spanning-tree portfast default' },
+      examples: ['spanning-tree portfast default'], examplesOn: 'switch',
+      run: function (ctx) { ctx.config.stp.portfastDefault = !ctx.negated; ctx.configChanged('config'); }
+    },
+    {
+      id: 'global.spanning-tree.portfast.bpduguard', modes: ['global-config'], scope: SWITCH,
+      syntax: 'spanning-tree portfast bpduguard default',
+      help: help({ portfast: 'Spanning tree portfast options', bpduguard: 'Enable portfast bpdu guard', default: 'Enable bpdu guard by default on all portfast ports' }),
+      no: { syntax: 'spanning-tree portfast bpduguard default' },
+      examples: ['spanning-tree portfast bpduguard default'], examplesOn: 'switch',
+      run: function (ctx) { ctx.config.stp.bpduguardDefault = !ctx.negated; ctx.configChanged('config'); }
     }
   ];
 });

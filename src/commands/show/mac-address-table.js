@@ -20,7 +20,7 @@ CT.define('commands/show/mac-address-table', ['util/text', 'model/ifname'], func
       ''
     ];
     ctx.lab.macTable().filter(keep).forEach(function (e) {
-      lines.push(text.padLeft(e.vlan, 4) + '    ' + text.padRight(e.mac, 18) + text.padRight('DYNAMIC', 12) + ifname.short(e.port, ctx.profile));
+      lines.push(text.padLeft(e.vlan, 4) + '    ' + text.padRight(e.mac, 18) + text.padRight(e.static ? 'STATIC' : 'DYNAMIC', 12) + ifname.short(e.port, ctx.profile));
     });
     ctx.out.lines(lines);
   }

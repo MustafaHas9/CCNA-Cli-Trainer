@@ -3,6 +3,7 @@ CT.define('commands/global/dhcp', ['util/ip'], function (ip) {
   'use strict';
 
   var ROUTER = { deviceKinds: ['router'] };
+  var BOTH = { deviceKinds: ['router', 'switch'] }; // ip dhcp also leads to DHCP snooping on a switch
   var MODES = ['config-dhcp'];
 
   function changed(ctx) { ctx.configChanged('config'); }
@@ -30,7 +31,7 @@ CT.define('commands/global/dhcp', ['util/ip'], function (ip) {
 
   return [
     {
-      id: 'global.ip.dhcp.excluded', modes: ['global-config'], altScope: { dhcp: ROUTER },
+      id: 'global.ip.dhcp.excluded', modes: ['global-config'], altScope: { dhcp: BOTH, 'excluded-address': ROUTER },
       syntax: 'ip dhcp excluded-address <ipv4:low> [<ipv4:high>]',
       help: Object.assign({ 'excluded-address': 'Prevent DHCP from assigning certain addresses', '<ipv4:low>': 'Low IP address', '<ipv4:high>': 'High IP address' }, IP),
       no: { syntax: 'ip dhcp excluded-address <ipv4:low> [<ipv4:high>]' },
@@ -48,7 +49,7 @@ CT.define('commands/global/dhcp', ['util/ip'], function (ip) {
       }
     },
     {
-      id: 'global.ip.dhcp.pool', modes: ['global-config'], altScope: { dhcp: ROUTER },
+      id: 'global.ip.dhcp.pool', modes: ['global-config'], altScope: { dhcp: BOTH, pool: ROUTER },
       syntax: 'ip dhcp pool <word:name>',
       help: Object.assign({ pool: 'Configure DHCP address pools', '<word:name>': 'Pool name' }, IP),
       no: { syntax: 'ip dhcp pool <word:name>' },

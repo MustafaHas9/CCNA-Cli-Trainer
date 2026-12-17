@@ -36,7 +36,9 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'],
   function endpointsFrom(lab, derived, start) {
     var found = [];
     var seen = {};
-    var blocked = stp.blocker(lab, derived);
+    var stpBlocked = stp.blocker(lab, derived);
+    // A port-security port in restrict/protect mode that has rejected its neighbour passes nothing either way.
+    function blocked(id, port, vlanId) { return !!(derived[id][port] && derived[id][port].secBlocked) || stpBlocked(id, port, vlanId); }
     var queue = [];
 
     function add(e, path) {
