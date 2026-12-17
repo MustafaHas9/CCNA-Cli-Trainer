@@ -64,6 +64,20 @@ CT.define('commands/interface/spanning-tree', ['model/config'], function (modelC
       'spanning-tree bpduguard', 28,
       function (s) { return s.bpduguard === null || s.bpduguard === undefined ? [] : [' spanning-tree bpduguard ' + (s.bpduguard ? 'enable' : 'disable')]; },
       'interface FastEthernet0/2\n spanning-tree bpduguard enable',
-      function (ctx) { each(ctx, function (s) { s.bpduguard = ctx.negated ? null : ctx.args.how === 'enable'; }); })
+      function (ctx) { each(ctx, function (s) { s.bpduguard = ctx.negated ? null : ctx.args.how === 'enable'; }); }),
+
+    spec('if.spanning-tree.guard', 'spanning-tree guard {root|loop|none}:which',
+      { guard: 'Change an interface\'s spanning tree guard mode', root: 'Set guard mode to root guard', loop: 'Set guard mode to loop guard', none: 'Set guard mode to none' },
+      'spanning-tree guard', 29,
+      function (s) { return s.guard === null || s.guard === undefined ? [] : [' spanning-tree guard ' + s.guard]; },
+      'interface GigabitEthernet0/1\n spanning-tree guard root',
+      function (ctx) { each(ctx, function (s) { s.guard = ctx.negated ? null : ctx.args.which; }); }),
+
+    spec('if.spanning-tree.bpdufilter', 'spanning-tree bpdufilter {enable|disable}:how',
+      { bpdufilter: 'Don\'t send or receive BPDUs on this interface', enable: 'Enable BPDU filtering for this interface', disable: 'Disable BPDU filtering for this interface' },
+      'spanning-tree bpdufilter', 31,
+      function (s) { return s.bpdufilter === null || s.bpdufilter === undefined ? [] : [' spanning-tree bpdufilter ' + (s.bpdufilter ? 'enable' : 'disable')]; },
+      'interface FastEthernet0/2\n spanning-tree bpdufilter enable',
+      function (ctx) { each(ctx, function (s) { s.bpdufilter = ctx.negated ? null : ctx.args.how === 'enable'; }); })
   ];
 });

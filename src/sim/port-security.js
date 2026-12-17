@@ -55,7 +55,7 @@ CT.define('sim/port-security', ['sim/arp', 'sim/mac-table', 'model/config', 'mod
         if (up && !settling && st.peer && lab.devices[st.peer.device].profile.kind === 'switch') {
           var portfast = ifc.stp.portfast || (cfg.stp.portfastDefault && ifc.switchport.mode === 'access');
           var guard = ifc.stp.bpduguard === null ? (cfg.stp.bpduguardDefault && portfast) : ifc.stp.bpduguard;
-          if (guard) {
+          if (guard && !modelConfig.bpduFilterOn(cfg, ifc)) {
             result.events.push({ device: id, text: '%SPANTREE-2-BLOCK_BPDUGUARD: Received BPDU on port ' + short + ' with BPDU Guard enabled. Disabling port.' });
             errdisable(device, port, 'bpduguard', now, result.events, short);
             result.changed = true;

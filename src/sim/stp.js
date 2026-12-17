@@ -48,7 +48,9 @@ CT.define('sim/stp', ['model/config', 'model/vlan', 'sim/channel'], function (mo
         return {
           name: p, number: names.indexOf(p) + 1, priority: cfg.priority,
           cost: cfg.cost === null ? defaultCost(oper.speed) : cfg.cost,
-          edge: cfg.portfast, half: oper.duplex === 'half', role: 'Desg'
+          edge: cfg.portfast, half: oper.duplex === 'half', role: 'Desg',
+          guard: cfg.guard === null ? (device.running.stp.loopguardDefault ? 'loop' : null) : (cfg.guard === 'none' ? null : cfg.guard),
+          filter: modelConfig.bpduFilterOn(device.running, device.running.interfaces[p])
         };
       });
       // Each working bundle is one port, numbered 64 for Port-channel 1 upward.
@@ -79,7 +81,8 @@ CT.define('sim/stp', ['model/config', 'model/vlan', 'sim/channel'], function (mo
       var peer = derived[id][port.members ? port.members[0] : port.name].peer;
       if (!peer || peer.device === id) return null;
       var other = portOf(peer.device, channel.logical(channels, peer.device, peer.port));
-      return other ? { bridge: bridges[peer.device], port: other } : null;
+      // A BPDU-filtered end neither sends nor receives BPDUs, so the two switches do not see each other.
+      return other && !port.filter && !other.filter ? { bridge: bridges[peer.device], port: other } : null;
     }
 
     var ids = Object.keys(bridges);
@@ -94,13 +97,21 @@ CT.define('sim/stp', ['model/config', 'model/vlan', 'sim/channel'], function (mo
         var best = [b.priority, b.mac, 0, b.priority, b.mac, 0, 0];
         var via = null;
         var root = { priority: b.priority, mac: b.mac };
-        b.ports.forEach(function (p) {
+        function consider(p) {
+          p.inconsistent = null;
           var n = far(id, p);
           if (!n) return;
           var offer = [n.bridge.root.priority, n.bridge.root.mac, n.bridge.cost + p.cost, n.bridge.priority, n.bridge.mac,
             n.port.priority * 1000 + n.port.number, p.priority * 1000 + p.number];
+          // Root guard: a superior BPDU on such a port is ignored and the port is held in root-inconsistent state.
+          if (p.guard === 'root') {
+            p.inconsistent = better([offer[0], offer[1]], [root.priority, root.mac]) ? 'root' : null;
+            if (p.inconsistent) return;
+          }
           if (better(offer, best)) { best = offer; via = p.name; root = n.bridge.root; }
-        });
+        }
+        b.ports.forEach(function (p) { if (p.guard !== 'root') consider(p); });
+        b.ports.forEach(function (p) { if (p.guard === 'root') consider(p); });
         b.root = root;
         b.cost = best[2];
         b.rootPort = via;
@@ -112,6 +123,7 @@ CT.define('sim/stp', ['model/config', 'model/vlan', 'sim/channel'], function (mo
       b.isRoot = b.root.mac === b.mac;
       b.ports.forEach(function (p) {
         if (p.name === b.rootPort) { p.role = 'Root'; return; }
+        if (p.inconsistent) return; // root-inconsistent: designated but discarding
         var n = far(id, p);
         if (!n) return;
         var mine = [b.root.priority, b.root.mac, b.cost, b.priority, b.mac, p.priority * 1000 + p.number];
@@ -136,10 +148,24 @@ CT.define('sim/stp', ['model/config', 'model/vlan', 'sim/channel'], function (mo
     return function (id, port, v) {
       var tree = cache[v] || (cache[v] = instance(lab, derived, v));
       return !!tree[id] && tree[id].ports.some(function (p) {
-        return p.role === 'Altn' && (p.name === port || (p.members && p.members.indexOf(port) !== -1));
+        return (p.role === 'Altn' || !!p.inconsistent) && (p.name === port || (p.members && p.members.indexOf(port) !== -1));
       });
     };
   }
 
-  return { instance: instance, vlansOf: vlansOf, blocker: blocker };
+  // Every port a guard is holding down: [{ device, port, vlan, kind: 'Root' }].
+  function inconsistent(lab, derived) {
+    var out = [];
+    var seen = {};
+    Object.keys(lab.devices).forEach(function (id) { if (isSwitch(lab.devices[id])) vlansOf(lab, derived, id).forEach(function (v) { seen[v] = true; }); });
+    Object.keys(seen).map(Number).sort(function (a, b) { return a - b; }).forEach(function (v) {
+      var tree = instance(lab, derived, v);
+      Object.keys(tree).forEach(function (id) {
+        tree[id].ports.forEach(function (p) { if (p.inconsistent) out.push({ device: id, port: p.name, vlan: v, kind: p.inconsistent }); });
+      });
+    });
+    return out;
+  }
+
+  return { instance: instance, vlansOf: vlansOf, blocker: blocker, inconsistent: inconsistent };
 });

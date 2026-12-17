@@ -24,8 +24,8 @@ CT.define('commands/show/spanning-tree', ['util/text', 'util/mac', 'model/ifname
       'Interface           Role Sts Cost      Prio.Nbr Type',
       '------------------- ---- --- --------- -------- --------------------------------');
     tree.ports.forEach(function (p) {
-      var type = (p.half ? 'Shr' : 'P2p') + (p.edge ? ' Edge' : '');
-      lines.push(text.columns([ifname.short(p.name, ctx.profile), p.role, p.role === 'Altn' ? 'BLK' : 'FWD', String(p.cost), p.priority + '.' + p.number], [20, 5, 4, 10, 9]) + type);
+      var type = (p.half ? 'Shr' : 'P2p') + (p.edge ? ' Edge' : '') + (p.inconsistent ? ' *ROOT_Inc' : '');
+      lines.push(text.columns([ifname.short(p.name, ctx.profile), p.role, p.inconsistent ? 'BKN*' : p.role === 'Altn' ? 'BLK' : 'FWD', String(p.cost), p.priority + '.' + p.number], [20, 5, 4, 10, 9]) + type);
     });
     return lines.concat(['']);
   }

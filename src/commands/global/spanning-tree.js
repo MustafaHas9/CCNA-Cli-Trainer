@@ -11,7 +11,9 @@ CT.define('commands/global/spanning-tree', ['model/vlan'], function (vlan) {
   function lines(tree) {
     if (!tree.stp) return [];
     var out = ['spanning-tree mode ' + tree.stp.mode];
+    if (tree.stp.loopguardDefault) out.push('spanning-tree loopguard default');
     if (tree.stp.portfastDefault) out.push('spanning-tree portfast default');
+    if (tree.stp.bpdufilterDefault) out.push('spanning-tree portfast bpdufilter default');
     if (tree.stp.bpduguardDefault) out.push('spanning-tree portfast bpduguard default');
     out.push('spanning-tree extend system-id');
     var byValue = {};
@@ -102,6 +104,22 @@ CT.define('commands/global/spanning-tree', ['model/vlan'], function (vlan) {
       no: { syntax: 'spanning-tree portfast bpduguard default' },
       examples: ['spanning-tree portfast bpduguard default'], examplesOn: 'switch',
       run: function (ctx) { ctx.config.stp.bpduguardDefault = !ctx.negated; ctx.configChanged('config'); }
+    },
+    {
+      id: 'global.spanning-tree.portfast.bpdufilter', modes: ['global-config'], scope: SWITCH,
+      syntax: 'spanning-tree portfast bpdufilter default',
+      help: help({ portfast: 'Spanning tree portfast options', bpdufilter: 'Enable portfast bpdu filter on this switch', default: 'Enable bpdu filter by default on all portfast ports' }),
+      no: { syntax: 'spanning-tree portfast bpdufilter default' },
+      examples: ['spanning-tree portfast bpdufilter default'], examplesOn: 'switch',
+      run: function (ctx) { ctx.config.stp.bpdufilterDefault = !ctx.negated; ctx.configChanged('config'); }
+    },
+    {
+      id: 'global.spanning-tree.loopguard.default', modes: ['global-config'], scope: SWITCH,
+      syntax: 'spanning-tree loopguard default',
+      help: help({ loopguard: 'Spanning tree loopguard options', default: 'Enable loopguard by default on all ports' }),
+      no: { syntax: 'spanning-tree loopguard default' },
+      examples: ['spanning-tree loopguard default'], examplesOn: 'switch',
+      run: function (ctx) { ctx.config.stp.loopguardDefault = !ctx.negated; ctx.configChanged('config'); }
     }
   ];
 });

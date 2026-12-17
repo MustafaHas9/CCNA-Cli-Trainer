@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, vlan, runningConfig, configLoader, modelConfig, v6) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -120,6 +120,8 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           secTimer = secured.nextAt;
           clock.schedule(secured.nextAt - now() + 50, function () { secTimer = null; publish({}); });
         }
+        var guarded = stpGuards.reconcile(lab, next);
+        guarded.events.forEach(function (e) { later(e.device, e.text, 0); });
         var synced = vtpSim.reconcile(lab, next, now());
         var standby = hsrp.reconcile(lab, next, now());
         standby.events.forEach(function (e) { later(e.device, e.text, 0); });

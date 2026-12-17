@@ -70,7 +70,10 @@ CT.define('model/config', [], function () {
   // IPv6 on an interface: enabled (ipv6 enable), addresses [{ addr, len, eui64, linkLocal }], autoconfig (SLAAC) false | { defaultRoute }.
   function defaultOspf3() { return { pid: null, area: null, cost: null, priority: 1, hello: null, dead: null, network: null }; }
   function defaultIpv6() { return { enabled: false, addresses: [], autoconfig: false }; }
-  function defaultSpanningTree() { return { cost: null, priority: 128, portfast: false, bpduguard: null }; } // bpduguard: null = follow the global default
+  // PortFast in effect on a switchport (explicit, or the global default on an access port) and the BPDU filter that goes with it.
+  function portfastOn(running, ifc) { return !!(ifc.stp.portfast || (running.stp.portfastDefault && ifc.switchport && ifc.switchport.mode === 'access')); }
+  function bpduFilterOn(running, ifc) { return ifc.stp.bpdufilter === null ? !!(running.stp.bpdufilterDefault && portfastOn(running, ifc)) : ifc.stp.bpdufilter; }
+  function defaultSpanningTree() { return { cost: null, priority: 128, portfast: false, bpduguard: null, guard: null, bpdufilter: null }; } // bpduguard: null = follow the global default
   // Port security: macs [{ mac, sticky }] are the configured (static) and sticky addresses; aging.time in minutes (0 = never).
   function defaultPortSec() { return { enabled: false, max: 1, violation: 'shutdown', sticky: false, macs: [], aging: { time: 0, type: 'absolute' } }; }
 
@@ -200,7 +203,7 @@ CT.define('model/config', [], function () {
       tree.snooping = { enabled: false, vlans: [], option82: true };
       tree.arpInspect = { vlans: [] }; // Dynamic ARP Inspection: VLANs where it is on
       tree.errdisable = { recovery: [], interval: 300 }; // recovery: causes that heal themselves
-      tree.stp = { mode: 'pvst', priority: {}, portfastDefault: false, bpduguardDefault: false }; // priority: VLAN id -> configured bridge priority
+      tree.stp = { mode: 'pvst', priority: {}, portfastDefault: false, bpduguardDefault: false, bpdufilterDefault: false, loopguardDefault: false }; // priority: VLAN id -> configured bridge priority
     }
     if (profile.l3) tree.ipRouting = false; // ip routing: the switch forwards packets between its routed interfaces and SVIs
     if (profile.kind === 'router' || profile.l3) {
@@ -230,6 +233,7 @@ CT.define('model/config', [], function () {
       if (def && def.kind === 'l2') tree.interfaces[name].channel = null; // { group, mode }
       if (def && def.kind === 'l2') tree.interfaces[name].stp = defaultSpanningTree();
       if (def && def.kind === 'l2') tree.interfaces[name].portSec = defaultPortSec();
+      if (def && def.kind === 'l2') tree.interfaces[name].storm = { broadcast: null, multicast: null, unicast: null, action: null }; // each kind: { level, lower } (lower may be null)
       if (def && def.kind === 'l2') tree.interfaces[name].snoop = { trust: false, rate: null, arpTrust: false };
     });
 
@@ -245,7 +249,7 @@ CT.define('model/config', [], function () {
     interfaceNames: interfaceNames,
     isPortChannel: isPortChannel,
     isLoopback: isLoopback,
-    isSvi: isSvi,
+    isSvi: isSvi, portfastOn: portfastOn, bpduFilterOn: bpduFilterOn,
     defaultSwitchport: defaultSwitchport,
     canRoute: canRoute,
     defaultSviConfig: defaultSviConfig,
