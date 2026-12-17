@@ -1,5 +1,5 @@
 // src/sim/ping.js — decides whether a ping gets an answer, and what ARP/duplicate-address side effects it has (ARCH §9.5). [P2-08]
-CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'sim/hsrp', 'model/acl', 'model/config'], function (l2, arp, routing, natSim, hsrp, acl, modelConfig) {
+CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'sim/hsrp', 'sim/fhrp', 'model/acl', 'model/config'], function (l2, arp, routing, natSim, hsrp, fhrp, acl, modelConfig) {
   'use strict';
 
   var MAX_HOPS = 30;
@@ -10,7 +10,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'si
 
   function ownsIp(lab, derived, deviceId, address) {
     return l2.l3Ifaces(lab, derived, deviceId).some(function (e) { return e.ip === address; }) ||
-      hsrp.activeAddresses(lab.devices[deviceId]).some(function (a) { return a.vip === address; });
+      hsrp.activeAddresses(lab.devices[deviceId]).concat(fhrp.activeAddresses(lab.devices[deviceId])).some(function (a) { return a.vip === address; });
   }
 
   function isRouter(lab, deviceId) { return modelConfig.canRoute(lab.devices[deviceId]); }
@@ -39,9 +39,12 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'si
 
   // Who answers ARP for `address` among the endpoints on this segment: its owner, or (proxy ARP) a router
   // that has a route to it out of a different interface.
-  function answererFor(lab, derived, domain, address) {
+  function answererFor(lab, derived, domain, address, requester) {
     var i;
     for (i = 0; i < domain.length; i++) if (domain[i].ip === address) return domain[i];
+    // VRRP's master and GLBP's forwarders answer for their virtual address.
+    var shared = fhrp.resolveVip(lab, domain, address, requester);
+    if (shared) return shared;
     // The active router of an HSRP group answers for the virtual address, with the virtual MAC.
     for (i = 0; i < domain.length; i++) {
       var virt = hsrp.activeAddresses(lab.devices[domain[i].device]).filter(function (a) { return a.vip === address && a.iface === domain[i].iface; })[0];
@@ -133,7 +136,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'si
           if (e.ip === from.ip) result.dupAddr.push({ deviceId: e.device, text: dupText(e.ip, e.iface, from.mac) });
         });
       }
-      var answerer = answererFor(lab, derived, domain, egress.arpTarget);
+      var answerer = answererFor(lab, derived, domain, egress.arpTarget, current);
       if (!answerer) return result;
       if (needsArp) {
         var dropped = daiDrop(lab, answerer.path, from, endpoint(lab, answerer));

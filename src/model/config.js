@@ -67,6 +67,8 @@ CT.define('model/config', [], function () {
   function defaultSwitchport() { return { mode: null, accessVlan: 1, nativeVlan: 1, allowed: null }; }
   // HSRP: version 1 or 2, groups { number: { ip, priority, preempt, delay, hello, hold, auth, name, tracks: [{ id, decrement }] } }.
   function defaultHsrp() { return { version: 1, groups: {} }; }
+  // VRRP and GLBP: groups { number: {...} } (commands/interface/vrrp.js and glbp.js define the fields).
+  function defaultFhrp() { return { groups: {} }; }
   // IPv6 on an interface: enabled (ipv6 enable), addresses [{ addr, len, eui64, linkLocal }], autoconfig (SLAAC) false | { defaultRoute }.
   function defaultOspf3() { return { pid: null, area: null, cost: null, priority: 1, hello: null, dead: null, network: null }; }
   function defaultIpv6() { return { enabled: false, addresses: [], autoconfig: false }; }
@@ -102,7 +104,7 @@ CT.define('model/config', [], function () {
     cfg.ospf = defaultOspf();
     cfg.accessGroup = defaultAccessGroup();
     cfg.nat = null;
-    cfg.hsrp = defaultHsrp();
+    cfg.hsrp = defaultHsrp(); cfg.vrrp = defaultFhrp(); cfg.glbp = defaultFhrp();
     cfg.ipv6 = defaultIpv6();
     cfg.ospf3 = defaultOspf3();
     return cfg;
@@ -141,7 +143,7 @@ CT.define('model/config', [], function () {
     cfg.accessGroup = defaultAccessGroup();
     cfg.nat = null;
     cfg.dhcp = { client: false, helpers: [] };
-    cfg.hsrp = defaultHsrp();
+    cfg.hsrp = defaultHsrp(); cfg.vrrp = defaultFhrp(); cfg.glbp = defaultFhrp();
     cfg.ipv6 = defaultIpv6();
     cfg.ospf3 = defaultOspf3();
     return cfg;
@@ -163,7 +165,7 @@ CT.define('model/config', [], function () {
       cdp: true
     };
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
-    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; cfg.hsrp = defaultHsrp(); } // nat: 'inside' | 'outside'
+    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; cfg.hsrp = defaultHsrp(); cfg.vrrp = defaultFhrp(); cfg.glbp = defaultFhrp(); } // nat: 'inside' | 'outside'
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ipv6 = defaultIpv6();
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf3 = defaultOspf3();
     return cfg;

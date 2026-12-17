@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/fhrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, fhrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -103,6 +103,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
     var dhcpTimer = false;
     var secTimer = null;
     var hsrpTimer = null;
+    var fhrpTimer = null;
 
     function publish(opts) {
       var next = derive.deriveLab(lab);
@@ -128,6 +129,12 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         if (standby.nextAt !== null && clock && hsrpTimer !== standby.nextAt) {
           hsrpTimer = standby.nextAt;
           clock.schedule(standby.nextAt - now() + 50, function () { hsrpTimer = null; publish({}); });
+        }
+        var shared = fhrp.reconcile(lab, next, now());
+        shared.events.forEach(function (e) { later(e.device, e.text, 0); });
+        if (shared.nextAt !== null && clock && fhrpTimer !== shared.nextAt) {
+          fhrpTimer = shared.nextAt;
+          clock.schedule(shared.nextAt - now() + 50, function () { fhrpTimer = null; publish({}); });
         }
         if (!leased.changed && !secured.changed && !synced.changed) break;
         next = derive.deriveLab(lab);
@@ -225,6 +232,11 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         hsrpGroups: function () {
           var table = device.runtime.hsrp || {};
           return Object.keys(table).map(function (k) { return table[k]; });
+        },
+        // VRRP / GLBP: the group records of one protocol on this router.
+        fhrpGroups: function (proto) {
+          var table = device.runtime.fhrp || {};
+          return Object.keys(table).map(function (k) { return table[k]; }).filter(function (r) { return r.proto === proto; });
         },
         trackState: function (trackId) {
           var t = device.running.tracks.filter(function (x) { return x.id === trackId; })[0];
