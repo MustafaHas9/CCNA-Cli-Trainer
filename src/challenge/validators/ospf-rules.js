@@ -41,7 +41,7 @@ CT.define('challenge/validators/ospf-rules', [], function () {
       describe: function (p) { return p.device + ' has a ' + (p.code || 'O') + ' route to ' + p.network + ' ' + p.mask + (p.via ? ' via ' + p.via : ''); },
       check: function (view, p) {
         var hit = view.routes(p.device).some(function (r) {
-          return (p.code === 'O IA' ? r.code === 'O' && r.ia : p.code === 'O E2' ? r.code === 'O' && r.ext === 'E2' : r.code === (p.code || 'O')) && r.network === p.network && r.mask === p.mask && (p.via === undefined || r.nextHop === p.via);
+          return (p.code === 'O IA' ? r.code === 'O' && r.ia : p.code === 'O E2' ? r.code === 'O' && r.ext === 'E2' : p.code === 'O N2' ? r.code === 'O' && r.ext === 'N2' : r.code === (p.code || 'O')) && r.network === p.network && r.mask === p.mask && (p.via === undefined || r.nextHop === p.via);
         });
         return { pass: hit, detail: hit ? 'route present' : 'no such route' };
       }

@@ -40,7 +40,7 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
       var passive = proc.passiveDefault ? proc.nonPassive.indexOf(e.iface) === -1 : proc.passive.indexOf(e.iface) !== -1;
       var hello = ospf.hello === null ? 10 : ospf.hello;
       out.push({
-        stub: !!(proc.areas && proc.areas[area] && proc.areas[area].stub), router: id, name: e.iface, ip: e.ip, mask: e.mask, area: area, how: how, loop: loop,
+        stub: areaType(proc, area), router: id, name: e.iface, ip: e.ip, mask: e.mask, area: area, how: how, loop: loop,
         passive: passive && !loop, type: ospf.network || (loop ? 'loopback' : 'broadcast'),
         cost: ospf.cost === null ? Math.max(1, Math.floor(proc.refBw / speed)) : ospf.cost,
         priority: ospf.priority, hello: hello, dead: ospf.dead === null ? hello * 4 : ospf.dead,
@@ -49,6 +49,12 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
       });
     });
     return out;
+  }
+
+  // 'stub', 'nssa' or false: the area flag carried in hellos (both ends must agree).
+  function areaType(proc, area) {
+    var cfg = proc.areas && proc.areas[area];
+    return cfg && cfg.nssa ? 'nssa' : (cfg && cfg.stub ? 'stub' : false);
   }
 
   function routerIdOf(lab, derived, id) {
@@ -232,8 +238,16 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
   function routeAll(lab, info, ids) {
     var S = {};
     ids.forEach(function (id) { S[id] = {}; areasOf(info[id]).forEach(function (a) { S[id][a] = areaSpf(info, ids, a, id); }); });
-    var stub = {};
-    ids.forEach(function (id) { var cfg = procAreas(lab, id); Object.keys(cfg).forEach(function (a) { if (cfg[a].stub) stub[a] = cfg[a].stub; }); });
+    var stub = {}; // areas without type 5 externals: stub and NSSA
+    var realStub = {};
+    var nssaOf = {};
+    ids.forEach(function (id) {
+      var cfg = procAreas(lab, id);
+      Object.keys(cfg).forEach(function (a) {
+        if (cfg[a].stub) { stub[a] = cfg[a].stub; realStub[a] = true; }
+        if (cfg[a].nssa) { stub[a] = cfg[a].nssa; nssaOf[a] = true; }
+      });
+    });
     var abrs = ids.filter(function (id) { var a = areasOf(info[id]); return a.indexOf(0) !== -1 && a.length > 1; });
     abrs.forEach(function (id) { info[id].abr = true; });
 
@@ -319,7 +333,7 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
         var nextA = {};
         areasOf(info[b]).filter(function (a) { return a !== 0; }).forEach(function (a) {
           var out = {};
-          if (cfg[a] && cfg[a].stub === 'no-summary') { out['0.0.0.0/0.0.0.0'] = { kind: 'prefix', network: '0.0.0.0', mask: '0.0.0.0', cost: 1 }; nextA[a] = out; return; }
+          if (cfg[a] && (cfg[a].stub === 'no-summary' || cfg[a].nssa === 'no-summary')) { out['0.0.0.0/0.0.0.0'] = { kind: 'prefix', network: '0.0.0.0', mask: '0.0.0.0', cost: 1 }; nextA[a] = out; return; }
           var src = [];
           areasOf(info[b]).filter(function (x) { return x !== a; }).forEach(function (x) { src = src.concat(summarize(list.filter(function (e) { return e.intra && e.area === x; }), x, cfg)); });
           src = src.concat(list.filter(function (e) { return !e.intra; }));
@@ -327,7 +341,8 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
             if (stub[a] && e.kind === 'asbr') return;
             if (out[e.key] === undefined || e.cost < out[e.key].cost) out[e.key] = { kind: e.kind, network: e.network, mask: e.mask, router: e.router, cost: e.cost };
           });
-          if (stub[a]) out['0.0.0.0/0.0.0.0'] = { kind: 'prefix', network: '0.0.0.0', mask: '0.0.0.0', cost: 1 };
+          if (realStub[a]) out['0.0.0.0/0.0.0.0'] = { kind: 'prefix', network: '0.0.0.0', mask: '0.0.0.0', cost: 1 };
+          else if (nssaOf[a] && cfg[a] && cfg[a].nssaDefault) out['0.0.0.0/0.0.0.0'] = { kind: 'prefix', network: '0.0.0.0', mask: '0.0.0.0', cost: 1, ntype: 'N2' };
           nextA[a] = out;
         });
         if (JSON.stringify(next0) !== JSON.stringify(S0[b]) || JSON.stringify(nextA) !== JSON.stringify(SA[b])) changed = true;
@@ -355,7 +370,7 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
             var m = set[k];
             if (mineKeys[k] || (best[k] && best[k].intra)) return;
             var cost = S[id][area].dist['r:' + b] + m.cost;
-            if (!best[k] || cost < best[k].cost) best[k] = { key: k, kind: m.kind, network: m.network, mask: m.mask, router: m.router, cost: cost, hops: hops.slice(), intra: false };
+            if (!best[k] || cost < best[k].cost) best[k] = { key: k, kind: m.kind, network: m.network, mask: m.mask, router: m.router, cost: m.ntype ? m.cost : cost, hops: hops.slice(), intra: false, ntype: m.ntype };
             else if (cost === best[k].cost && !best[k].intra) mergeInto(best[k].hops, hops);
           });
         });
@@ -363,20 +378,25 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
       var routes = [];
       Object.keys(best).forEach(function (k) {
         var e = best[k];
-        if (e.kind === 'prefix' && !e.own) routes.push({ network: e.network, mask: e.mask, cost: e.cost, hops: e.hops, type: e.intra ? 'O' : 'IA' });
+        if (e.kind === 'prefix' && !e.own) routes.push({ network: e.network, mask: e.mask, cost: e.cost, hops: e.hops, type: e.ntype || (e.intra ? 'O' : 'IA') });
       });
       // External default: nearest ASBR, unless every area of this router is a stub.
-      var external = areasOf(me).some(function (a) { return !stub[a]; });
-      if (external) {
-        var near = null;
-        Object.keys(best).forEach(function (k) { var e = best[k]; if (e.kind === 'asbr' && e.router !== id && (near === null || e.cost < near)) near = e.cost; });
-        if (near !== null) {
-          var hopsAll = [];
-          Object.keys(best).forEach(function (k) { var e = best[k]; if (e.kind === 'asbr' && e.router !== id && e.cost === near) mergeInto(hopsAll, e.hops); });
-          routes.push({ network: '0.0.0.0', mask: '0.0.0.0', cost: 1, hops: hopsAll, type: 'E2' });
-        }
+      // An ASBR inside an NSSA floods its default as type 7: the area's routers see N2, other areas see it translated by the ABR (E2).
+      function inNssa(e) { return e.intra && nssaOf[e.area]; }
+      function nearest(pick) {
+        var best0 = null;
+        var hopsOut = [];
+        Object.keys(best).forEach(function (k) { var e = best[k]; if (e.kind === 'asbr' && e.router !== id && pick(e) && (best0 === null || e.cost < best0)) best0 = e.cost; });
+        if (best0 !== null) Object.keys(best).forEach(function (k) { var e = best[k]; if (e.kind === 'asbr' && e.router !== id && pick(e) && e.cost === best0) mergeInto(hopsOut, e.hops); });
+        return best0 === null ? null : hopsOut;
       }
+      var external = areasOf(me).some(function (a) { return !stub[a]; });
+      var e2hops = external ? nearest(function (e) { return !inNssa(e); }) : null;
+      if (e2hops) routes.push({ network: '0.0.0.0', mask: '0.0.0.0', cost: 1, hops: e2hops, type: 'E2' });
+      var n2hops = e2hops || routes.some(function (r) { return r.mask === '0.0.0.0'; }) ? null : nearest(inNssa);
+      if (n2hops) routes.push({ network: '0.0.0.0', mask: '0.0.0.0', cost: 1, hops: n2hops, type: 'N2' });
       me.routes = routes;
+      me.nssaAreas = areasOf(me).filter(function (a) { return nssaOf[a]; });
       me.stubAreas = areasOf(me).filter(function (a) { return stub[a]; });
       me.borders = [];
       Object.keys(best).forEach(function (k) {

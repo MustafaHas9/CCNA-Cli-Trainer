@@ -46,6 +46,7 @@ Version 1.0.0. What works today:
 - Layer 3 switching: a Catalyst 3560 model (preset l3-switch) with ip routing, SVIs, routed ports (no switchport), static routes, OSPF and HSRP on SVIs, ACLs on SVIs; the 2960 keeps SVIs but cannot route. Challenge Day 57.
 - Spanning tree protection: root guard (root-inconsistent state, ROOTGUARD_BLOCK/UNBLOCK logs, show spanning-tree inconsistentports and summary), loop guard (config and defaults), BPDU filter (per port and by default; a filtered link hides the neighbour), storm-control levels and action with show storm-control. Challenge Day 58.
 - AAA: aaa new-model, authentication/authorization/accounting method lists, tacacs server / radius server sub-modes and the older host commands, login authentication on lines. Console logins and enable follow the method lists (local, line, enable, none; server groups are treated as unreachable and skipped, so a list with only a group locks you out). Challenge Day 59.
+- OSPF NSSA: area N nssa [default-information-originate] [no-summary], type 7 defaults (O*N2 inside the area, translated to O*E2 by the ABR for other areas), totally NSSA, stub/NSSA hello mismatch, show ip ospf area text. Challenge Day 60.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
@@ -59,7 +60,7 @@ Version 1.0.0. What works today:
   what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: layer 3 EtherChannel and show etherchannel detail, NSSA and other routing protocols, and the later
+Not built yet: layer 3 EtherChannel and show etherchannel detail, other routing protocols, and the later
 course days.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or

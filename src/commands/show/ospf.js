@@ -103,7 +103,7 @@ CT.define('commands/show/ospf', ['util/text', 'util/ip', 'model/ifname'], functi
       ' Interface flood pacing timer 33 msecs', ' Retransmission pacing timer 66 msecs',
       ' Number of external LSA 0. Checksum Sum 0x000000', ' Number of opaque AS LSA 0. Checksum Sum 0x000000',
       ' Number of DCbitless external and opaque AS LSA 0', ' Number of DoNotAge external and opaque AS LSA 0',
-      ' Number of areas in this router is ' + areas.length + '. ' + (areas.length - info.stubAreas.length) + ' normal ' + info.stubAreas.length + ' stub 0 nssa',
+      ' Number of areas in this router is ' + areas.length + '. ' + (areas.length - info.stubAreas.length) + ' normal ' + (info.stubAreas.length - info.nssaAreas.length) + ' stub ' + info.nssaAreas.length + ' nssa',
       ' Number of areas transit capable is 0', ' External flood list length 0',
       ' IETF NSF helper support enabled', ' Cisco NSF helper support enabled',
       ' Reference bandwidth unit is ' + ctx.config.ospf.refBw + ' mbps'
@@ -114,6 +114,11 @@ CT.define('commands/show/ospf', ['util/text', 'util/ip', 'model/ifname'], functi
         '        Area has no authentication');
       var cfg = (ctx.config.ospf.areas || {})[a];
       if (cfg && cfg.stub) lines.push('        It is a stub area' + (cfg.stub === 'no-summary' ? ', no summary LSA in this area' : ''), info.abr ? '        generates stub default route with cost 1' : '        This router does not generate a stub default route');
+      if (cfg && cfg.nssa) {
+        lines.push('        It is a NSSA area' + (cfg.nssa === 'no-summary' ? ', no summary LSA in this area' : ''));
+        if (info.abr) lines.push('        Perform type-7/type-5 LSA translation');
+        if (info.abr && cfg.nssaDefault) lines.push('        generates NSSA default route with cost 1');
+      }
       lines.push('        Area ranges are');
       ((cfg && cfg.ranges) || []).forEach(function (r) { lines.push('            ' + r.network + '/' + ip.maskToPrefix(r.mask) + ' Active(1) ' + (r.notAdvertise ? 'DoNotAdvertise' : 'Advertise')); });
     });

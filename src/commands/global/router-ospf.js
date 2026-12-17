@@ -14,6 +14,7 @@ CT.define('commands/global/router-ospf', ['util/ip'], function (ip) {
     Object.keys(p.areas || {}).sort(function (x, y) { return x - y; }).forEach(function (a) {
       var cfg = p.areas[a];
       if (cfg.stub) out.push(' area ' + a + ' stub' + (cfg.stub === 'no-summary' ? ' no-summary' : ''));
+      if (cfg.nssa) out.push(' area ' + a + ' nssa' + (cfg.nssaDefault ? ' default-information-originate' : '') + (cfg.nssa === 'no-summary' ? ' no-summary' : ''));
       cfg.ranges.forEach(function (r) { out.push(' area ' + a + ' range ' + r.network + ' ' + r.mask + (r.notAdvertise ? ' not-advertise' : '')); });
     });
     if (p.refBw !== 100) out.push(' auto-cost reference-bandwidth ' + p.refBw);
@@ -29,12 +30,37 @@ CT.define('commands/global/router-ospf', ['util/ip'], function (ip) {
   function areaCfg(ctx, id) {
     var p = process(ctx);
     if (!p.areas) p.areas = {};
-    return p.areas[id] || (p.areas[id] = { stub: false, ranges: [] });
+    return p.areas[id] || (p.areas[id] = { stub: false, nssa: false, nssaDefault: false, ranges: [] });
   }
-  function prune(ctx, id) { var a = process(ctx).areas[id]; if (a && !a.stub && !a.ranges.length) delete process(ctx).areas[id]; }
+  function prune(ctx, id) { var a = process(ctx).areas[id]; if (a && !a.stub && !a.nssa && !a.ranges.length) delete process(ctx).areas[id]; }
   function changed(ctx) { ctx.configChanged('config'); }
   function remove(list, name) { var i = list.indexOf(name); if (i !== -1) list.splice(i, 1); }
   function add(list, name) { if (list.indexOf(name) === -1) list.push(name); }
+
+  var NSSA_HELP = { area: 'OSPF area parameters', '<number(0-4294967295):area>': 'OSPF area ID as a decimal value', nssa: 'Specify a NSSA area', 'no-summary': 'Do not send summary LSA into NSSA', 'default-information-originate': 'Originate Type 7 default into NSSA area' };
+  function nssaSpec(id, syntax, primary) {
+    var spec = {
+      id: id, modes: MODES, syntax: syntax, help: NSSA_HELP,
+      run: function (ctx) {
+        if (ctx.negated) {
+          var gone = areaCfg(ctx, ctx.args.area);
+          gone.nssa = false; gone.nssaDefault = false;
+          prune(ctx, ctx.args.area);
+          changed(ctx);
+          return;
+        }
+        if (ctx.args.area === 0) { ctx.out.print('%OSPF: Backbone can not be configured as NSSA area'); return; }
+        var cfg = areaCfg(ctx, ctx.args.area);
+        cfg.nssa = ctx.args.nosum !== undefined ? 'no-summary' : 'nssa';
+        cfg.nssaDefault = ctx.args.definfo !== undefined;
+        cfg.stub = false;
+        changed(ctx);
+      }
+    };
+    if (primary) spec.no = { syntax: 'area <number(0-4294967295):area> nssa [{default-information-originate}:definfo] [{no-summary}:nosum]' };
+    if (primary) spec.examples = ['router ospf 1\n log-adjacency-changes\n area 1 nssa default-information-originate no-summary\n area 2 nssa\n network 10.1.0.0 0.0.255.255 area 1'];
+    return spec;
+  }
 
   return [
     {
@@ -85,11 +111,13 @@ CT.define('commands/global/router-ospf', ['util/ip'], function (ip) {
         var cfg = areaCfg(ctx, ctx.args.area);
         if (ctx.negated) cfg.stub = ctx.args.nosum !== undefined && cfg.stub ? 'stub' : false;
         else if (ctx.args.area === 0) { ctx.out.print('%OSPF: Backbone can not be configured as stub area'); return; }
-        else cfg.stub = ctx.args.nosum !== undefined ? 'no-summary' : 'stub';
+        else { cfg.stub = ctx.args.nosum !== undefined ? 'no-summary' : 'stub'; cfg.nssa = false; cfg.nssaDefault = false; }
         prune(ctx, ctx.args.area);
         changed(ctx);
       }
     },
+    nssaSpec('router.area.nssa', 'area <number(0-4294967295):area> nssa [{default-information-originate}:definfo] [{no-summary}:nosum]', true),
+    nssaSpec('router.area.nssa.nosum-first', 'area <number(0-4294967295):area> nssa {no-summary}:nosum {default-information-originate}:definfo', false),
     {
       id: 'router.area.range', modes: MODES, syntax: 'area <number(0-4294967295):area> range <ipv4:network> <ipv4:mask> [{not-advertise}:nadv]',
       help: { area: 'OSPF area parameters', '<number(0-4294967295):area>': 'OSPF area ID as a decimal value', range: 'Summarize routes matching address/mask (border routers only)', '<ipv4:network>': 'IP address to match', '<ipv4:mask>': 'IP mask for address', 'not-advertise': 'DoNotAdvertise this range' },
