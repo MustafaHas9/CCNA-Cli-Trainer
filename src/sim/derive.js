@@ -64,6 +64,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
     Object.keys(lab.devices).forEach(function (id) { out[id] = {}; });
 
     var anyUp = {};
+    var upPorts = {}; // switch ports that are up, with their peer, to decide which SVIs come up
     var resolved = {};
     lab.links.forEach(function (l) {
       var a = lab.devices[l.a.device];
@@ -76,6 +77,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
       var anyPortUp = false;
+      upPorts[id] = [];
       modelConfig.listInterfaceNames(device.profile).forEach(function (name) {
         var typeDef = modelConfig.typeDefForName(name, device.profile);
         if (typeDef.virtual) return;
@@ -84,6 +86,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
         // Vlan1 comes up once any up port carries VLAN 1.
         var cfg = device.running.interfaces[name];
         if (up && (!cfg.switchport || vlan.egress(lab, device, name, hit.peer, 1) !== undefined)) anyPortUp = true;
+        if (up && cfg.switchport) upPorts[id].push({ name: name, peer: hit.peer });
         out[id][name] = portState(device.running.interfaces[name], up,
           hit ? { device: hit.peer.device, port: hit.peer.port } : null,
           up ? hit.r[hit.side] : null, up && hit.r.mismatch, device, name);
@@ -97,6 +100,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
         var def = modelConfig.typeDefForName(name, device.profile);
         if (def.kind === 'pchan') out[id][name] = channelState(device.running.interfaces[name], channels[id].groups[modelConfig.groupOf(name)]);
         else if (def.kind === 'loopback') out[id][name] = loopbackState(device.running.interfaces[name]);
+        else if (def.kind === 'svi' && !def.inert) out[id][name] = virtualState(device, name, vlanCarried(lab, device, name, upPorts[id]));
         else if (def.virtual) out[id][name] = virtualState(device, name, anyUp[id]);
       });
     });
@@ -107,6 +111,12 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
       });
     });
     return out;
+  }
+
+  // An SVI is up/up while its VLAN exists and an up switch port carries it (access in the VLAN, or a trunk allowing it).
+  function vlanCarried(lab, device, name, ports) {
+    var id = modelConfig.numberOf(name);
+    return vlan.exists(device, id) && ports.some(function (p) { return vlan.egress(lab, device, p.name, p.peer, id) !== undefined; });
   }
 
   // A Port-channel is up while at least one member is bundled; its speed is the members' sum.

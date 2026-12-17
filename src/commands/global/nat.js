@@ -2,7 +2,7 @@
 CT.define('commands/global/nat', ['util/ip'], function (ip) {
   'use strict';
 
-  var ROUTER = { deviceKinds: ['router'] };
+  var ROUTER = { deviceKinds: ['router'], routerOnly: true };
   var HELP = {
     ip: 'Global IP configuration subcommands', nat: 'NAT configuration commands', pool: 'Define pool of addresses', inside: 'Inside address translation',
     source: 'Source address translation', static: 'Specify static local->global mapping', list: 'Specify access list describing local addresses',

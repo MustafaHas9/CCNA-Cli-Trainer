@@ -18,6 +18,16 @@ CT.define('challenge/validators/route-rules', [], function () {
         });
         return { pass: found, detail: found ? 'route configured' : 'no matching "ip route"' };
       }
+    },
+    {
+      // "ip routing" on a multilayer switch (routers always route; only a switch has the flag).
+      rule: 'ip.routing',
+      params: { device: 'role' },
+      describe: function (p) { return p.device + ' has IP routing enabled'; },
+      check: function (view, p) {
+        var on = !!view.config(p.device).ipRouting;
+        return { pass: on, detail: on ? 'ip routing is on' : '"ip routing" is not configured' };
+      }
     }
   ];
 });

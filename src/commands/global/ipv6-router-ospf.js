@@ -3,7 +3,7 @@ CT.define('commands/global/ipv6-router-ospf', [], function () {
   'use strict';
 
   var MODES = ['config-rtr'];
-  var ROUTER = { deviceKinds: ['router'] };
+  var ROUTER = { deviceKinds: ['router'], routerOnly: true };
 
   function lines(tree) {
     var p = tree.ospfv3;

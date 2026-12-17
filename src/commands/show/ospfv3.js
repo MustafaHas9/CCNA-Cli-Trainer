@@ -3,7 +3,7 @@ CT.define('commands/show/ospfv3', ['util/text', 'util/ipv6', 'model/ifname'], fu
   'use strict';
 
   var MODES = ['user-exec', 'priv-exec'];
-  var ROUTER = { deviceKinds: ['router'] };
+  var ROUTER = { deviceKinds: ['router'], routerOnly: true };
   var BASE = { show: 'Show running system information', ipv6: 'IPv6 information', ospf: 'OSPF information' };
   var STATE_BRIEF = { DR: 'DR', BDR: 'BDR', DROTHER: 'DROTH', P2P: 'P2P', LOOP: 'LOOP', DOWN: 'DOWN' };
 

@@ -1,5 +1,5 @@
 // src/sim/ping.js — decides whether a ping gets an answer, and what ARP/duplicate-address side effects it has (ARCH §9.5). [P2-08]
-CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'sim/hsrp', 'model/acl'], function (l2, arp, routing, natSim, hsrp, acl) {
+CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'sim/hsrp', 'model/acl', 'model/config'], function (l2, arp, routing, natSim, hsrp, acl, modelConfig) {
   'use strict';
 
   var MAX_HOPS = 30;
@@ -13,7 +13,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'si
       hsrp.activeAddresses(lab.devices[deviceId]).some(function (a) { return a.vip === address; });
   }
 
-  function isRouter(lab, deviceId) { return lab.devices[deviceId].profile.kind === 'router'; }
+  function isRouter(lab, deviceId) { return modelConfig.canRoute(lab.devices[deviceId]); }
 
   // Where a device sends a packet for `target`: { iface (its own l3 entry), arpTarget } or null.
   // A router consults its routing table; a switch has only its connected subnets and default gateway.

@@ -3,7 +3,7 @@ CT.define('commands/interface/standby', [], function () {
   'use strict';
 
   var MODES = ['config-if', 'config-if-range'];
-  var SCOPE = { ifKinds: ['routed', 'subif'] };
+  var SCOPE = { ifKinds: ['routed', 'subif', 'svi'], needL3For: ['svi'] };
   var GROUP = '[<number(0-4095):group>] ';
   var HELP = {
     standby: 'HSRP interface configuration commands', version: 'HSRP version', '1': 'HSRP version 1', '2': 'HSRP version 2', '<number(0-4095):group>': 'group number',

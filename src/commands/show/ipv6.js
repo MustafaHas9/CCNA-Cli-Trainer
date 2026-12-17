@@ -2,7 +2,7 @@
 CT.define('commands/show/ipv6', ['util/text', 'util/ipv6', 'model/config', 'model/ifname'], function (text, v6, modelConfig, ifname) {
   'use strict';
 
-  var ROUTER = { deviceKinds: ['router'] };
+  var ROUTER = { deviceKinds: ['router'], routerOnly: true };
   var MODES = ['user-exec', 'priv-exec'];
   var HELP = {
     show: 'Show running system information', ipv6: 'IPv6 information', interface: 'IPv6 interface status and configuration', brief: 'Brief summary of IPv6 status and configuration',

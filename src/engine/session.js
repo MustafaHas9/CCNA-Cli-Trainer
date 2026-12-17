@@ -46,7 +46,7 @@ CT.define('engine/session', [
     function env(rawLine) {
       var e = { roots: registry.roots, modes: registry.modes, paramTypes: registry.paramTypes, deviceKind: deviceKind, profile: device.profile, rawLine: rawLine };
       var modeContext = currentModeContext();
-      var scope = modeContext && modeContext.interfaces ? modelConfig.interfaceScope(modeContext.interfaces, device.profile) : null;
+      var scope = modeContext && modeContext.interfaces ? modelConfig.interfaceScope(modeContext.interfaces, device.profile, device.running) : null;
       if (scope) { e.ifKinds = scope.ifKinds; e.ifSpeeds = scope.ifSpeeds; }
       return e;
     }

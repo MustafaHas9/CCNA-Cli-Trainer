@@ -5,7 +5,7 @@ CT.define('sim/port-security', ['sim/arp', 'sim/mac-table', 'model/config', 'mod
   var DEFAULT_RECOVERY_CAUSES = ['psecure-violation', 'bpduguard'];
 
   function l2Ports(device) {
-    return modelConfig.listInterfaceNames(device.profile).filter(function (n) { return modelConfig.typeDefForName(n, device.profile).kind === 'l2'; });
+    return modelConfig.listInterfaceNames(device.profile).filter(function (n) { return modelConfig.typeDefForName(n, device.profile).kind === 'l2' && !!device.running.interfaces[n].switchport; });
   }
 
   function errdisable(device, port, cause, now, events, short) {

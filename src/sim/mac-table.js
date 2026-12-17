@@ -30,7 +30,7 @@ CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config', 
 
   function switchPorts(device) {
     return modelConfig.listInterfaceNames(device.profile).filter(function (name) {
-      return modelConfig.typeDefForName(name, device.profile).kind === 'l2';
+      return modelConfig.typeDefForName(name, device.profile).kind === 'l2' && !!device.running.interfaces[name].switchport;
     });
   }
 

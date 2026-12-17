@@ -68,7 +68,7 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
     var info = {};
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
-      if (device.profile.kind !== 'router' || !device.running.ospf) return;
+      if (!modelConfig.canRoute(device) || !device.running.ospf) return;
       var proc = device.running.ospf;
       var statics = device.running.ip.routes || [];
       var hasDefault = statics.some(function (r) { return r.network === '0.0.0.0' && r.mask === '0.0.0.0'; });

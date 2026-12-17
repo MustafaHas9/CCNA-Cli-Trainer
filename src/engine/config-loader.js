@@ -51,7 +51,7 @@ CT.define('engine/config-loader', ['engine/tokenizer', 'engine/matcher', 'engine
       var modeId = currentModeId();
       var env = { roots: baseEnv.roots, modes: baseEnv.modes, paramTypes: baseEnv.paramTypes, deviceKind: baseEnv.deviceKind, profile: baseEnv.profile, rawLine: trimmed };
       var modeContext = currentModeContext();
-      var scope = modeContext && modeContext.interfaces ? modelConfig.interfaceScope(modeContext.interfaces, device.profile) : null;
+      var scope = modeContext && modeContext.interfaces ? modelConfig.interfaceScope(modeContext.interfaces, device.profile, device.running) : null;
       if (scope) { env.ifKinds = scope.ifKinds; env.ifSpeeds = scope.ifSpeeds; }
       var resolved = matcher.resolve(tok.tokens, modeId, env);
       var r = resolved.result;

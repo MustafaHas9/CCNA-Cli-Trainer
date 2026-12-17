@@ -23,7 +23,8 @@ CT.define('engine/running-config', ['model/config'], function (modelConfig) {
     var hooks = hooksFor(specs, 'interface');
     var out = [];
     var names = modelConfig.interfaceNames(profile, tree);
-    names.filter(modelConfig.isDynamic).concat(names.filter(function (n) { return !modelConfig.isDynamic(n); })).forEach(function (name) {
+    var early = function (n) { return modelConfig.isDynamic(n) && !modelConfig.isSvi(n); }; // loopbacks and port-channels first; SVIs keep their place after the ports
+    names.filter(early).concat(names.filter(function (n) { return !early(n); })).forEach(function (name) {
       out.push('interface ' + name);
       var ifc = tree.interfaces[name];
       hooks.forEach(function (spec) {

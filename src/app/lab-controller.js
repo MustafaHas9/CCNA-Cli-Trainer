@@ -76,7 +76,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
     function trackLearned(derived) {
       Object.keys(lab.devices).forEach(function (id) {
         var device = lab.devices[id];
-        if (device.profile.kind !== 'router') return;
+        if (!modelConfig.canRoute(device)) return;
         var routes = device.runtime.routeSeen || (device.runtime.routeSeen = {});
         var neighbors = device.runtime.neighborSeen || (device.runtime.neighborSeen = {});
         var liveRoutes = {};

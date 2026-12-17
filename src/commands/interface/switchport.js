@@ -4,6 +4,8 @@ CT.define('commands/interface/switchport', ['model/vlan', 'model/config'], funct
 
   var MODES = ['config-if', 'config-if-range'];
   var L2 = { ifKinds: ['l2', 'pchan'] };
+  // The keyword itself stays visible on a routed port of a multilayer switch, so that plain "switchport" can undo "no switchport".
+  var ROOT = { ifKinds: ['l2', 'pchan', 'routed'], needL3For: ['routed'] };
 
   function each(ctx, fn) {
     ctx.modeContext.interfaces.forEach(function (name) {
@@ -18,7 +20,7 @@ CT.define('commands/interface/switchport', ['model/vlan', 'model/config'], funct
   }
 
   function spec(id, syntax, help, noSyntax, hook, examples, run) {
-    return { id: id, modes: MODES, scope: L2, syntax: syntax, help: help, no: { syntax: noSyntax }, render: hook, examples: examples, examplesOn: 'switch', run: run };
+    return { id: id, modes: MODES, scope: L2, altScope: { switchport: ROOT }, syntax: syntax, help: help, no: { syntax: noSyntax }, render: hook, examples: examples, examplesOn: 'switch', run: run };
   }
 
   var BASE = { switchport: 'Set switching mode characteristics' };
@@ -110,6 +112,24 @@ CT.define('commands/interface/switchport', ['model/vlan', 'model/config'], funct
         });
         if (!ctx.negated && dynamic) { ctx.out.print("Command rejected: Conflict between 'nonegotiate' and 'dynamic' status."); return; }
         each(ctx, function (sp) { sp.nonegotiate = !ctx.negated; });
-      })
+      }),
+    // Multilayer switches: "no switchport" turns the port into a routed port, "switchport" turns it back.
+    {
+      id: 'if.switchport.toggle', modes: MODES, scope: L2, altScope: { switchport: ROOT }, syntax: 'switchport',
+      help: BASE, no: { syntax: 'switchport' },
+      render: { section: 'interface', order: 2, lines: function (ifc) { return ifc.switchport === null ? [' no switchport'] : []; } },
+      examples: ['interface FastEthernet0/3\n no switchport\n ip address 10.0.0.1 255.255.255.0'],
+      examplesOn: 'l3',
+      run: function (ctx) {
+        if (!ctx.profile.l3) { ctx.out.print('% Incomplete command.'); return; }
+        ctx.modeContext.interfaces.forEach(function (name) {
+          var cfg = ctx.config.interfaces[name];
+          if (modelConfig.isPortChannel(name)) return;
+          if (ctx.negated) cfg.switchport = null;
+          else if (!cfg.switchport) { cfg.switchport = modelConfig.defaultSwitchport(); cfg.ip = null; }
+        });
+        ctx.configChanged('config');
+      }
+    }
   ];
 });

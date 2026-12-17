@@ -2,7 +2,7 @@
 CT.define('commands/global/ipv6', ['util/ipv6'], function (v6) {
   'use strict';
 
-  var ROUTER = { deviceKinds: ['router'] };
+  var ROUTER = { deviceKinds: ['router'], routerOnly: true };
   var HELP = {
     ipv6: 'Global IPv6 configuration commands', 'unicast-routing': 'Enable unicast routing', cef: 'Cisco Express Forwarding for IPv6', route: 'Configure static routes',
     '<ipv6prefix:prefix>': 'IPv6 prefix', '<interface:if>': 'Interface name', '<ipv6:next>': 'IPv6 address of next-hop', '<number(1-254):ad>': 'Distance metric for this route'

@@ -1,7 +1,7 @@
 // tests/unit/round-trip.test.js — render(replay(render(x))) === render(x), for the factory device
 // and for every spec's examples (ARCHITECTURE §6.15). Also exercises config-loader's per-line
 // error reporting directly. [P1-10]
-CT.define('tests/unit/round-trip.test', ['app/plugins', 'model/device', 'devices/cisco-2911', 'devices/cisco-2960', 'engine/running-config', 'engine/config-loader'], function (plugins, device, profile, switchProfile, runningConfig, configLoader) {
+CT.define('tests/unit/round-trip.test', ['app/plugins', 'model/device', 'devices/cisco-2911', 'devices/cisco-2960', 'devices/cisco-3560', 'engine/running-config', 'engine/config-loader'], function (plugins, device, profile, switchProfile, l3Profile, runningConfig, configLoader) {
   'use strict';
 
   function allSpecs(registry) {
@@ -33,7 +33,7 @@ CT.define('tests/unit/round-trip.test', ['app/plugins', 'model/device', 'devices
         Object.keys(registry.specsById).forEach(function (id) {
           var spec = registry.specsById[id];
           (spec.examples || []).forEach(function (example) {
-            var model = spec.examplesOn === 'switch' ? switchProfile : profile;
+            var model = spec.examplesOn === 'l3' ? l3Profile : (spec.examplesOn === 'switch' ? switchProfile : profile);
             var dev1 = device.create(model, 'dev-a', 'A');
             var setup = configLoader.replay(dev1, example, registry);
             t.deepEqual(setup.errors, [], 'example "' + example + '" (' + id + ') applies cleanly');

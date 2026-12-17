@@ -31,19 +31,23 @@ CT.define('model/config', [], function () {
       out.push(name);
       subs.forEach(function (s) { if (parentOf(s) === name) out.push(s); });
     });
-    // Port-channels go after the ports and before the SVIs.
-    var channels = Object.keys(tree.interfaces).filter(isDynamic).sort(function (a, b) {
+    // Port-channels go after the ports and before the SVIs; extra SVIs follow Vlan1 in numeric order.
+    var channels = Object.keys(tree.interfaces).filter(function (n) { return isDynamic(n) && !isSvi(n); }).sort(function (a, b) {
       return a.replace(/\d+$/, '') === b.replace(/\d+$/, '') ? numberOf(a) - numberOf(b) : (a < b ? -1 : 1);
     });
     var at = out.length;
     out.forEach(function (n, i) { if (at === out.length && typeDefForName(n, profile).virtual) at = i; });
-    return out.slice(0, at).concat(channels, out.slice(at));
+    var svis = Object.keys(tree.interfaces).filter(isSvi).filter(function (n) { return n !== 'Vlan1'; }).sort(function (a, b) { return numberOf(a) - numberOf(b); });
+    return out.slice(0, at).concat(channels, out.slice(at), svis);
   }
 
   function isPortChannel(name) { return name.indexOf('Port-channel') === 0; }
   function isLoopback(name) { return name.indexOf('Loopback') === 0; }
-  // Interfaces created by the user rather than listed in the profile.
-  function isDynamic(name) { return isPortChannel(name) || isLoopback(name); }
+  function isSvi(name) { return /^Vlan\d+$/.test(name); }
+  // Interfaces created by the user rather than listed in the profile (Vlan1 is always there).
+  function isDynamic(name) { return isPortChannel(name) || isLoopback(name) || (isSvi(name) && name !== 'Vlan1'); }
+  // Can this device forward IP packets right now? Routers always; a multilayer switch once "ip routing" is on.
+  function canRoute(device) { return device.profile.kind === 'router' || !!(device.profile.l3 && device.running.ipRouting); }
   function numberOf(name) { return parseInt(name.replace(/^\D+/, ''), 10); }
   function groupOf(name) { return numberOf(name); }
 
@@ -111,7 +115,7 @@ CT.define('model/config', [], function () {
 
   // What the selected interfaces have in common, for command scoping (ARCH §5): their kinds, and the
   // speeds every one of them supports. Empty names (not in an interface mode) -> null.
-  function interfaceScope(names, profile) {
+  function interfaceScope(names, profile, running) {
     if (!names || !names.length) return null;
     var kinds = [];
     var speeds = null;
@@ -119,11 +123,31 @@ CT.define('model/config', [], function () {
       var def = typeDefForName(name, profile);
       if (!def) return;
       var kind = isSubinterface(name) ? 'subif' : def.kind;
+      // A multilayer switch port that is not a switchport is a routed port.
+      if (kind === 'l2' && running && running.interfaces[name] && !running.interfaces[name].switchport) kind = 'routed';
       if (kinds.indexOf(kind) === -1) kinds.push(kind);
       var own = def.speeds || [];
       speeds = speeds === null ? own.slice() : speeds.filter(function (s) { return own.indexOf(s) !== -1; });
     });
     return { ifKinds: kinds, ifSpeeds: speeds || [] };
+  }
+
+  // A multilayer switch gives every port, SVI and port-channel the layer 3 settings a router interface has.
+  function addRoutedFields(cfg) {
+    cfg.ospf = defaultOspf();
+    cfg.accessGroup = defaultAccessGroup();
+    cfg.nat = null;
+    cfg.dhcp = { client: false, helpers: [] };
+    cfg.hsrp = defaultHsrp();
+    cfg.ipv6 = defaultIpv6();
+    cfg.ospf3 = defaultOspf3();
+    return cfg;
+  }
+
+  // A new SVI (interface vlan N) on a switch.
+  function defaultSviConfig(profile, name) {
+    var cfg = defaultInterfaceConfig(typeDefForName(name, profile));
+    return profile.l3 ? addRoutedFields(cfg) : cfg;
   }
 
   function defaultInterfaceConfig(typeDef) {
@@ -178,7 +202,8 @@ CT.define('model/config', [], function () {
       tree.errdisable = { recovery: [], interval: 300 }; // recovery: causes that heal themselves
       tree.stp = { mode: 'pvst', priority: {}, portfastDefault: false, bpduguardDefault: false }; // priority: VLAN id -> configured bridge priority
     }
-    if (profile.kind === 'router') {
+    if (profile.l3) tree.ipRouting = false; // ip routing: the switch forwards packets between its routed interfaces and SVIs
+    if (profile.kind === 'router' || profile.l3) {
       tree.ip.routes = [];
       // OSPF: { pid, routerId, networks: [{ network, wildcard, area }], passive: [], passiveDefault, nonPassive: [], defaultOriginate, refBw }
       tree.ospf = null;
@@ -199,6 +224,7 @@ CT.define('model/config', [], function () {
     listInterfaceNames(profile).forEach(function (name) {
       var def = typeDefForName(name, profile);
       tree.interfaces[name] = defaultInterfaceConfig(def);
+      if (profile.l3) addRoutedFields(tree.interfaces[name]);
       // mode null is the 2960 default, dynamic auto; allowed null means every VLAN.
       if (def && def.kind === 'l2') tree.interfaces[name].switchport = defaultSwitchport();
       if (def && def.kind === 'l2') tree.interfaces[name].channel = null; // { group, mode }
@@ -219,6 +245,10 @@ CT.define('model/config', [], function () {
     interfaceNames: interfaceNames,
     isPortChannel: isPortChannel,
     isLoopback: isLoopback,
+    isSvi: isSvi,
+    defaultSwitchport: defaultSwitchport,
+    canRoute: canRoute,
+    defaultSviConfig: defaultSviConfig,
     isDynamic: isDynamic,
     numberOf: numberOf,
     defaultLoopbackConfig: defaultLoopbackConfig,

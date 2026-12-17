@@ -23,7 +23,7 @@ CT.define('sim/hsrp', ['sim/l2-domain', 'model/config'], function (l2, modelConf
     var list = [];
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
-      if (device.profile.kind !== 'router') return;
+      if (!modelConfig.canRoute(device)) return;
       modelConfig.interfaceNames(device.profile, device.running).forEach(function (name) {
         var cfg = device.running.interfaces[name];
         if (!cfg || !cfg.hsrp) return;

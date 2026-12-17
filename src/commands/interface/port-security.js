@@ -4,7 +4,8 @@ CT.define('commands/interface/port-security', [], function () {
 
   var MODES = ['config-if', 'config-if-range'];
   var L2 = { ifKinds: ['l2', 'pchan'] }; // the shared switchport keyword stays visible on port-channels
-  var ONLY_L2 = { 'port-security': { ifKinds: ['l2'] } };
+  // The shared switchport keyword also stays visible on a routed port of a multilayer switch (plain "switchport" undoes "no switchport").
+  var ONLY_L2 = { switchport: { ifKinds: ['l2', 'pchan', 'routed'], needL3For: ['routed'] }, 'port-security': { ifKinds: ['l2'] } };
   var BASE = { switchport: 'Set switching mode characteristics', 'port-security': 'Security related command' };
   var STATIC_MODES = ['access', 'trunk'];
 

@@ -11,7 +11,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 
       var def = modelConfig.typeDefForName(name, device.profile);
       var st = derived[deviceId][name];
       var cfg = device.running.interfaces[name];
-      if (def.kind === 'l2' || !cfg.ip || st.status !== 'up' || st.protocol !== 'up') return;
+      if ((def.kind === 'l2' && cfg.switchport) || !cfg.ip || st.status !== 'up' || st.protocol !== 'up') return;
       var dot1q = cfg.encapsulation;
       if (modelConfig.isSubinterface(name) && !dot1q) return;
       var tag = dot1q && !dot1q.native ? dot1q.vlan : null;
@@ -38,12 +38,14 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 
   }
 
   function isSwitch(lab, deviceId) { return lab.devices[deviceId].profile.kind === 'switch'; }
+  // A frame arriving on a multilayer switch's routed port is received by that port's layer 3 interface, not bridged.
+  function isSwitchPort(lab, deviceId, port) { return isSwitch(lab, deviceId) && !!lab.devices[deviceId].running.interfaces[port].switchport; }
 
   function l2PortsUp(lab, derived, deviceId) {
     var device = lab.devices[deviceId];
     return modelConfig.listInterfaceNames(device.profile).filter(function (name) {
       var def = modelConfig.typeDefForName(name, device.profile);
-      return def.kind === 'l2' && derived[deviceId][name].protocol === 'up';
+      return def.kind === 'l2' && !!device.running.interfaces[name].switchport && derived[deviceId][name].protocol === 'up';
     });
   }
 
@@ -72,7 +74,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 
     }
 
     function receive(peer, tag, path) {
-      if (isSwitch(lab, peer.device)) {
+      if (isSwitchPort(lab, peer.device, peer.port)) {
         var device = lab.devices[peer.device];
         var from = derived[peer.device][peer.port].peer;
         var id = vlan.ingress(lab, device, peer.port, from, tag);
@@ -86,7 +88,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 
 
     var startState = derived[start.device][start.iface];
     if (!startState || startState.status !== 'up' || startState.protocol !== 'up') return [];
-    if (isSwitch(lab, start.device)) visitSwitch(start.device, 1, null, []);
+    if (isSwitch(lab, start.device) && modelConfig.isSvi(start.iface)) visitSwitch(start.device, modelConfig.numberOf(start.iface), null, []);
     else if (startState.peer) {
       var own = layer3(lab, derived, start.device).filter(function (e) { return e.iface === start.iface; })[0];
       receive(startState.peer, own ? own.tag : null, []);
@@ -95,8 +97,9 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 
     while (queue.length) {
       var at = queue.shift();
       var sw = lab.devices[at.device];
-      if (at.vlan === 1 && family !== 6) {
-        l3Ifaces(lab, derived, at.device).forEach(function (e) {
+      if (family !== 6) {
+        // The switch's own SVI for this VLAN hears the frame.
+        l3Ifaces(lab, derived, at.device).filter(function (e) { return modelConfig.isSvi(e.iface) && modelConfig.numberOf(e.iface) === at.vlan; }).forEach(function (e) {
           add(e, at.path.concat([{ device: at.device, inPort: at.inPort, outPort: null, vlan: at.vlan }]));
         });
       }

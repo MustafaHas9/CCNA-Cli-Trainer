@@ -12,6 +12,7 @@ CT.define('commands/global/interface', ['model/config'], function (modelConfig) 
         var name = ctx.args.if;
         var sub = modelConfig.isSubinterface(name);
         var channel = modelConfig.isDynamic(name);
+        if (ctx.negated && modelConfig.isSvi(name) && name === 'Vlan1') { ctx.out.print('% Vlan1 cannot be deleted'); return; }
         if (ctx.negated && channel) {
           delete ctx.config.interfaces[name];
           Object.keys(ctx.config.interfaces).forEach(function (other) {
@@ -22,7 +23,7 @@ CT.define('commands/global/interface', ['model/config'], function (modelConfig) 
           return;
         }
         if (channel && !ctx.config.interfaces[name]) {
-          ctx.config.interfaces[name] = modelConfig.isLoopback(name) ? modelConfig.defaultLoopbackConfig() : modelConfig.defaultPortChannelConfig();
+          ctx.config.interfaces[name] = modelConfig.isLoopback(name) ? modelConfig.defaultLoopbackConfig() : (modelConfig.isSvi(name) ? modelConfig.defaultSviConfig(ctx.profile, name) : modelConfig.defaultPortChannelConfig());
           ctx.configChanged('config');
         }
         if (ctx.negated) {

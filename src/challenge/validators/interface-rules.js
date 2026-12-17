@@ -5,8 +5,9 @@ CT.define('challenge/validators/interface-rules', ['model/config'], function (mo
   // The interface a check names, in any spelling. -> { name, cfg, state } or null.
   function target(view, p) {
     var name = view.iface(p.device, p.interface);
-    if (!name) return null;
-    return { name: name, cfg: view.config(p.device).interfaces[name], state: view.derived(p.device)[name] };
+    var cfg = name && view.config(p.device).interfaces[name];
+    if (!cfg) return null;
+    return { name: name, cfg: cfg, state: view.derived(p.device)[name] };
   }
 
   function label(p, text) { return p.device + ' ' + p.interface + ' ' + text; }

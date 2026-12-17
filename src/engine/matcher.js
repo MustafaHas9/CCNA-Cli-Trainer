@@ -4,9 +4,16 @@ CT.define('engine/matcher', [], function () {
 
   function visibleChildren(node, mctx) {
     var kind = mctx && mctx.deviceKind;
+    // A multilayer switch (profile.kinds = ['switch', 'router']) offers the commands of both.
+    var kinds = mctx && mctx.profile && mctx.profile.kinds || (kind ? [kind] : null);
+    var l3 = !!(mctx && mctx.profile && mctx.profile.l3);
     return node.children.filter(function (c) {
       if (!c.scope) return true;
-      if (c.scope.deviceKinds && kind && c.scope.deviceKinds.indexOf(kind) === -1) return false;
+      if (c.scope.deviceKinds && kinds && !kinds.some(function (k) { return c.scope.deviceKinds.indexOf(k) !== -1; })) return false;
+      if (c.scope.l3 && !l3) return false;
+      if (c.scope.routerOnly && l3) return false; // features a multilayer switch lacks (IPv6 routing, NAT)
+      // Some interface kinds (a switch's routed ports and SVIs) only take this node on a multilayer switch.
+      if (c.scope.needL3For && !l3 && mctx && mctx.ifKinds && c.scope.needL3For.some(function (k) { return mctx.ifKinds.indexOf(k) !== -1; })) return false;
       // ifKinds / ifSpeeds only apply inside an interface mode (mctx.ifKinds / mctx.ifSpeeds are set there).
       if (c.scope.ifKinds && mctx && mctx.ifKinds && !mctx.ifKinds.every(function (k) { return c.scope.ifKinds.indexOf(k) !== -1; })) return false;
       if (c.scope.ifSpeeds && mctx && mctx.ifSpeeds && !c.scope.ifSpeeds.every(function (s) { return mctx.ifSpeeds.indexOf(s) !== -1; })) return false;

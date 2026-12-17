@@ -12,7 +12,7 @@ CT.define('sim/cdp', ['model/config', 'model/ifname', 'model/vlan'], function (m
 
   // The address a neighbour advertises on that port: a router's own port address, a switch's Vlan1 address.
   function advertisedIp(device, port) {
-    var ifc = device.profile.kind === 'switch' ? device.running.interfaces.Vlan1 : device.running.interfaces[port];
+    var ifc = device.profile.kind === 'switch' && device.running.interfaces[port].switchport ? device.running.interfaces.Vlan1 : device.running.interfaces[port];
     return ifc && ifc.ip ? ifc.ip.address : null;
   }
 

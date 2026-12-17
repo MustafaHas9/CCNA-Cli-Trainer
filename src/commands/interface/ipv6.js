@@ -3,7 +3,7 @@ CT.define('commands/interface/ipv6', ['util/ipv6'], function (v6) {
   'use strict';
 
   var MODES = ['config-if'];
-  var SCOPE = { ifKinds: ['routed', 'svi', 'subif', 'loopback'] };
+  var SCOPE = { ifKinds: ['routed', 'svi', 'subif', 'loopback'], routerOnly: true };
   var HELP = {
     ipv6: 'IPv6 interface subcommands', address: 'Configure IPv6 address on interface', enable: 'Enable IPv6 on interface', '<ipv6prefix:prefix>': 'IPv6 prefix',
     'eui-64': 'Use eui-64 interface identifier', '<ipv6:ll>': 'IPv6 link-local address', 'link-local': 'Use link-local address', autoconfig: 'Obtain address using autoconfiguration',

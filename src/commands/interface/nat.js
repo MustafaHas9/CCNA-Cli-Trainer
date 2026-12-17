@@ -5,8 +5,8 @@ CT.define('commands/interface/nat', [], function () {
   return {
     id: 'if.ip.nat',
     modes: ['config-if', 'config-if-range'],
-    scope: { ifKinds: ['routed', 'svi', 'subif', 'loopback'] }, // the shared `ip` keyword, as in ip-address
-    altScope: { nat: { ifKinds: ['routed', 'subif'] } },
+    scope: { ifKinds: ['routed', 'svi', 'subif', 'loopback'], routerOnly: true }, // the shared `ip` keyword, as in ip-address
+    altScope: { nat: { ifKinds: ['routed', 'subif'], routerOnly: true } },
     syntax: 'ip nat {inside|outside}:side',
     help: {
       ip: 'Interface Internet Protocol config commands', nat: 'NAT interface commands',

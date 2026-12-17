@@ -2,7 +2,7 @@
 CT.define('commands/show/nat', ['util/text', 'util/ip', 'model/config'], function (text, ip, modelConfig) {
   'use strict';
 
-  var ROUTER = { deviceKinds: ['router'] };
+  var ROUTER = { deviceKinds: ['router'], routerOnly: true };
   var IP_HELP = { show: 'Show running system information', ip: 'IP information', nat: 'IP NAT information' };
 
   function pair(address, id) { return address === null ? '---' : (id === null ? address : address + ':' + id); }

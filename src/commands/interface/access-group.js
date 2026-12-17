@@ -6,7 +6,7 @@ CT.define('commands/interface/access-group', [], function () {
     id: 'if.ip.access-group',
     modes: ['config-if', 'config-if-range'],
     scope: { ifKinds: ['routed', 'svi', 'subif', 'loopback'] }, // the shared ip keyword, as in ip-address
-    altScope: { ip: { ifKinds: ['routed', 'svi', 'subif', 'loopback', 'l2'] }, 'access-group': { ifKinds: ['routed', 'subif'] } },
+    altScope: { ip: { ifKinds: ['routed', 'svi', 'subif', 'loopback', 'l2'] }, 'access-group': { ifKinds: ['routed', 'subif', 'svi'], needL3For: ['svi'] } },
     syntax: 'ip access-group <word:name> {in|out}:dir',
     help: {
       ip: 'Interface Internet Protocol config commands', 'access-group': 'Specify access control for packets',
