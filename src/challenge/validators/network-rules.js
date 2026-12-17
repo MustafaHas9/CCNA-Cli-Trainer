@@ -17,12 +17,26 @@ CT.define('challenge/validators/network-rules', [], function () {
     },
     {
       rule: 'ping',
-      params: { from: 'role', to: 'ip', expect: 'string' },
-      describe: function (p) { return p.from + ' ' + (p.expect === 'fail' ? 'cannot ping ' : 'can ping ') + p.to; },
+      params: { from: 'role', to: 'ip', expect: 'string', 'source?': 'ip' },
+      describe: function (p) { return p.from + ' ' + (p.expect === 'fail' ? 'cannot ping ' : 'can ping ') + p.to + (p.source ? ' from ' + p.source : ''); },
       check: function (view, p) {
-        var reachable = view.ping(p.from, p.to).reachable;
+        var reachable = view.ping(p.from, p.to, p.source).reachable;
         var pass = p.expect === 'fail' ? !reachable : reachable;
         return { pass: pass, detail: reachable ? 'the ping would succeed' : 'the ping would fail' };
+      }
+    },
+    {
+      // Would a packet of this kind get from one device to an address, given the access lists on the way?
+      rule: 'traffic',
+      params: { from: 'role', to: 'ip', proto: 'string', 'source?': 'ip', 'port?': 'int', expect: 'string' },
+      describe: function (p) {
+        var what = p.proto + (p.port ? '/' + p.port : '') + ' traffic from ' + (p.source || p.from) + ' to ' + p.to;
+        return what + (p.expect === 'permit' ? ' is permitted' : ' is blocked');
+      },
+      check: function (view, p) {
+        var pkt = { proto: p.proto, src: p.source || null, sport: 49152, dport: p.port || null, established: false, icmp: p.proto === 'icmp' ? 'echo' : null };
+        var delivered = view.flow(p.from, p.to, pkt).delivered;
+        return { pass: p.expect === 'permit' ? delivered : !delivered, detail: delivered ? 'the packet would get through' : 'an access list or a missing route stops it' };
       }
     },
     {

@@ -31,6 +31,16 @@ CT.define('commands/exec/traceroute', ['util/ip', 'util/text'], function (ip, te
           var hop = path.hops[ttl - 1];
           var last = path.done && ttl === path.hops.length;
           yield ctx.sleep(hop && hop.ip ? (realistic ? 60 : 0) : (realistic ? 9000 : 20));
+          if (hop && hop.deniedHere) {
+            // An inbound access list on this router refused the probe: it answers "!A" (administratively prohibited).
+            ctx.out.print(line(ttl, hop.ip + ' !A  *  !A '));
+            break;
+          }
+          if (hop && hop.prohibited) {
+            ctx.out.print(line(ttl, hop.ip + ' 0 msec 0 msec 0 msec'));
+            ctx.out.print(line(ttl + 1, hop.ip + ' !A  *  !A '));
+            break;
+          }
           if (!hop || !hop.ip) {
             ctx.out.print(line(ttl, ' *  *  * '));
           } else if (hop.unreachable) {

@@ -97,7 +97,7 @@ CT.define('tests/unit/challenge-engine.test', [
       { name: 'a recall challenge passes on the first matching command, abbreviations included', run: function (t) {
         var r = rig();
         r.ctrl.start(byId('d08-rec-show-ip-brief'));
-        type(r, 'R1', 'show ip interface\n');
+        type(r, 'R1', 'show ip interface zzz\n');
         r.ctrl.poll();
         t.equal(r.ctrl.current().attempt.outcome, null, 'a different command does not count');
         type(r, 'R1', 'sh ip int br\n');
@@ -106,7 +106,7 @@ CT.define('tests/unit/challenge-engine.test', [
         t.equal(a.outcome, 'pass');
         t.equal(a.checkPresses, 0, 'auto-check is not a Check press');
         t.equal(a.stars, 3);
-        t.equal(a.commands.errors, 1, 'the bare "show ip interface" was incomplete');
+        t.equal(a.commands.errors, 1, 'the unknown interface name was an error');
       } },
 
       { name: 'reset rebuilds the lab but keeps the attempt id and counts the reset', run: function (t) {

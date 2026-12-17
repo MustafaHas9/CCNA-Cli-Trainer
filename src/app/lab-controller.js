@@ -158,7 +158,24 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         derived: function () { return derive.deriveLab(lab)[id]; },
         iface: function (name) { return derive.deriveLab(lab)[id][name]; },
         // ping: plan the replies (no side effects), then commit the ARP entries and duplicate-address logs.
-        planPing: function (targetIp) { return ping.plan(lab, derive.deriveLab(lab), id, targetIp); },
+        planPing: function (targetIp, srcIp) { return ping.plan(lab, derive.deriveLab(lab), id, targetIp, { srcIp: srcIp || null }); },
+        // A ping source: an interface name (its address) or one of this device's own addresses; null when neither.
+        sourceAddress: function (spec) {
+          var all = device.running.interfaces;
+          if (all[spec]) return all[spec].ip ? all[spec].ip.address : null;
+          return Object.keys(all).some(function (n) { return all[n].ip && all[n].ip.address === spec; }) ? spec : null;
+        },
+        // Access list match counters ({ listName: { seq: count } }) tick on the router that evaluated the entry.
+        recordAclHits: function (plan) {
+          (plan.hits || []).forEach(function (h) {
+            var rt = lab.devices[h.device].runtime;
+            var lists = rt.aclHits || (rt.aclHits = {});
+            var counts = lists[h.name] || (lists[h.name] = {});
+            counts[h.seq] = (counts[h.seq] || 0) + 1;
+          });
+        },
+        aclHits: function () { return device.runtime.aclHits || {}; },
+        clearAclHits: function (name) { if (!name) device.runtime.aclHits = {}; else if (device.runtime.aclHits) delete device.runtime.aclHits[name]; },
         commitPing: function (plan) {
           plan.hops.forEach(function (hop) {
             if (!hop.needsArp) return;

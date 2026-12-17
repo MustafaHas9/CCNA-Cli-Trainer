@@ -31,7 +31,6 @@ CT.define('commands/stubs/global', [], function () {
 
   var words = [
     ['aaa', 'Authentication, Authorization and Accounting.'],
-    ['access-list', 'Add an access list entry'],
     ['banner', 'Define a login banner'],
     ['bba-group', 'Configure BBA Group'],
     ['boot', 'Modify system boot parameters'],

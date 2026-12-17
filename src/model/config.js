@@ -47,6 +47,9 @@ CT.define('model/config', [], function () {
   function numberOf(name) { return parseInt(name.replace(/^\D+/, ''), 10); }
   function groupOf(name) { return numberOf(name); }
 
+  // The access lists applied to an interface, by name; null = none.
+  function defaultAccessGroup() { return { in: null, out: null }; }
+
   function defaultOspf() { return { cost: null, priority: 1, hello: null, dead: null, network: null, area: null, pid: null }; }
 
   function defaultLoopbackConfig() {
@@ -81,6 +84,7 @@ CT.define('model/config', [], function () {
     var cfg = defaultInterfaceConfig(null);
     cfg.encapsulation = null; // { vlan, native }
     cfg.ospf = defaultOspf();
+    cfg.accessGroup = defaultAccessGroup();
     return cfg;
   }
 
@@ -119,6 +123,7 @@ CT.define('model/config', [], function () {
       cdp: true
     };
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
+    if (typeDef && typeDef.kind === 'routed') cfg.accessGroup = defaultAccessGroup();
     return cfg;
   }
 
@@ -126,6 +131,7 @@ CT.define('model/config', [], function () {
     var lineDefaults = (profile.lineDefaults && profile.lineDefaults[lineKey]) || {};
     return {
       password: null,
+      accessClass: { in: null, out: null },
       login: !!lineDefaults.login,
       execTimeout: [10, 0],
       loggingSynchronous: false
@@ -150,6 +156,8 @@ CT.define('model/config', [], function () {
       tree.ip.routes = [];
       // OSPF: { pid, routerId, networks: [{ network, wildcard, area }], passive: [], passiveDefault, nonPassive: [], defaultOriginate, refBw }
       tree.ospf = null;
+      // Access lists: [{ name, type: 'standard'|'extended', entries: [...] }] (model/acl.js).
+      tree.acls = [];
     }
 
     listInterfaceNames(profile).forEach(function (name) {

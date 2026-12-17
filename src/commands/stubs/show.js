@@ -23,7 +23,6 @@ CT.define('commands/stubs/show', [], function () {
 
   var words = [
     ['aaa', 'Show AAA values'],
-    ['access-lists', 'List access lists'],
     ['arp', 'ARP table'],
     ['cdp', 'CDP information'],
     ['class-map', 'Show QoS Class Map'],

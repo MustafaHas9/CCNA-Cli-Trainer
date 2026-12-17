@@ -1,5 +1,5 @@
 // src/sim/ping.js — decides whether a ping gets an answer, and what ARP/duplicate-address side effects it has (ARCH §9.5). [P2-08]
-CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing'], function (l2, arp, routing) {
+CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], function (l2, arp, routing, acl) {
   'use strict';
 
   var MAX_HOPS = 30;
@@ -54,16 +54,37 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing'], function (l2,
     return { device: e.device, iface: e.iface, ip: e.ip, mac: arp.ifaceMac(lab.devices[e.device], e.iface) };
   }
 
-  // Follow a packet from `deviceId` to the device that owns `target`.
-  // -> { ok, hops: [{ from, to, arpTarget, needsArp }], dupAddr, noRouteAt (a transit router without a route) }
-  function walk(lab, derived, deviceId, target) {
-    var result = { ok: false, hops: [], dupAddr: [], noRouteAt: null, firstTarget: null };
+  // The access list a router applies to a packet entering (dir 'in') or leaving (dir 'out') one of its interfaces.
+  // -> null when no list applies, else { action, name, seq, device, iface, dir }. A list that does not exist permits everything.
+  function filter(lab, result, deviceId, ifaceName, dir, pkt) {
+    var config = lab.devices[deviceId].running;
+    var group = config.interfaces[ifaceName] && config.interfaces[ifaceName].accessGroup;
+    var name = group && group[dir];
+    var list = name && acl.find(config, name);
+    if (!list) return null;
+    var verdict = acl.evaluate(list, pkt);
+    if (verdict.entry) result.hits.push({ device: deviceId, name: name, seq: verdict.entry.seq });
+    return { action: verdict.action, name: name, seq: verdict.entry ? verdict.entry.seq : null, device: deviceId, iface: ifaceName, dir: dir };
+  }
+
+  // Follow a packet (`template`: proto, src, ports...) from `deviceId` to the device that owns `target`.
+  // -> { ok, hops: [{ from, to, arpTarget, needsArp }], dupAddr, noRouteAt (a transit router without a route),
+  //      denied (an access list dropped it: { device, iface, dir, name }), hits: [{ device, name, seq }] }
+  function walk(lab, derived, deviceId, target, template) {
+    var result = { ok: false, hops: [], dupAddr: [], noRouteAt: null, firstTarget: null, denied: null, hits: [] };
+    var pkt = Object.assign({ dst: target }, template || {});
     var current = deviceId;
     for (var n = 0; n < MAX_HOPS; n++) {
       var egress = egressFor(lab, derived, current, target);
       if (!egress) { if (current !== deviceId) result.noRouteAt = current; return result; }
       var from = endpoint(lab, egress.iface);
       if (!result.firstTarget) result.firstTarget = egress.arpTarget;
+      if (!pkt.src) pkt.src = from.ip;
+      // Outbound lists do not filter what the router itself originates.
+      if (current !== deviceId) {
+        var out = filter(lab, result, current, egress.iface.iface, 'out', pkt);
+        if (out && out.action === 'deny') { result.denied = out; return result; }
+      }
       var domain = l2.endpointsFrom(lab, derived, { device: current, iface: from.iface });
       var needsArp = !arp.lookup(lab.devices[current], egress.arpTarget);
       if (needsArp) {
@@ -75,6 +96,8 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing'], function (l2,
       if (!answerer) return result;
       result.hops.push({ from: from, to: endpoint(lab, answerer), path: answerer.path, arpTarget: egress.arpTarget, needsArp: needsArp });
       current = answerer.device;
+      var inbound = filter(lab, result, current, answerer.iface, 'in', pkt);
+      if (inbound && inbound.action === 'deny') { result.denied = inbound; return result; }
       if (ownsIp(lab, derived, current, target)) { result.ok = true; return result; }
       if (!isRouter(lab, current)) return result; // hosts and layer-2 switches do not forward
     }
@@ -83,23 +106,29 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing'], function (l2,
 
   // -> { reachable, unreachable, arpNeeded, source, target, hops, dupAddr:[{deviceId, text}] }
   // `unreachable` means a router on the way had no route and said so (IOS prints U.U.U).
-  function plan(lab, derived, sourceId, targetIp) {
-    var result = { reachable: false, unreachable: false, arpNeeded: false, arpTarget: null, source: null, target: null, hops: [], dupAddr: [] };
+  // opts.srcIp: the address the ping is sourced from ("ping X source Y"); default is the egress interface's.
+  function plan(lab, derived, sourceId, targetIp, opts) {
+    var result = { reachable: false, unreachable: false, prohibited: false, arpNeeded: false, arpTarget: null, source: null, target: null, hops: [], dupAddr: [], hits: [] };
+    var srcIp = (opts && opts.srcIp) || null;
 
     if (ownsIp(lab, derived, sourceId, targetIp)) { result.reachable = true; return result; }
 
-    var there = walk(lab, derived, sourceId, targetIp);
+    var there = walk(lab, derived, sourceId, targetIp, { proto: 'icmp', icmp: 'echo', src: srcIp });
     result.dupAddr = there.dupAddr;
     result.arpTarget = there.firstTarget;
+    result.hits = there.hits.slice();
     if (there.hops.length) result.source = there.hops[0].from;
-    if (!there.ok && !there.noRouteAt) return result;
+    if (!there.ok && !there.noRouteAt && !there.denied) return result;
 
     // The reply, or the router's "unreachable" message, has to find its way back to the sender.
-    var replier = there.ok ? there.hops[there.hops.length - 1].to.device : there.noRouteAt;
-    var back = walk(lab, derived, replier, result.source.ip);
+    var last = there.hops[there.hops.length - 1];
+    var replier = there.ok ? last.to.device : (there.denied ? there.denied.device : there.noRouteAt);
+    var replyFrom = there.ok ? targetIp : last.to.ip;
+    var back = walk(lab, derived, replier, srcIp || result.source.ip, { proto: 'icmp', icmp: there.ok ? 'echo-reply' : 'unreachable', src: replyFrom });
+    result.hits = result.hits.concat(back.hits);
     if (!back.ok) return result;
 
-    if (!there.ok) { result.unreachable = true; return result; }
+    if (!there.ok) { result.unreachable = true; result.prohibited = !!there.denied; return result; }
     result.reachable = true;
     result.hops = there.hops;
     result.target = there.hops[there.hops.length - 1].to;
@@ -111,11 +140,18 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing'], function (l2,
   // -> [{ ip, unreachable }]  ip null = no answer (probe or its reply was lost).
   function trace(lab, derived, sourceId, targetIp) {
     if (ownsIp(lab, derived, sourceId, targetIp)) return { done: true, hops: [{ ip: targetIp, unreachable: false }] };
-    var there = walk(lab, derived, sourceId, targetIp);
+    var there = walk(lab, derived, sourceId, targetIp, { proto: 'udp', sport: 49152, dport: 33434 });
     var hops = there.hops.map(function (h) {
-      var back = walk(lab, derived, h.to.device, there.hops[0].from.ip);
-      return { ip: back.ok ? h.to.ip : null, unreachable: false };
+      var back = walk(lab, derived, h.to.device, there.hops[0].from.ip, { proto: 'icmp', icmp: 'time-exceeded', src: h.to.ip });
+      return { ip: back.ok ? h.to.ip : null, unreachable: false, prohibited: false };
     });
+    // An access list dropped the probe: inbound, the router answers "!A" in place of its normal reply;
+    // outbound, it answers normally and then "!A" to the next probe.
+    if (there.denied && hops.length && hops[hops.length - 1].ip) {
+      var lastHop = hops[hops.length - 1];
+      if (there.denied.dir === 'in') lastHop.deniedHere = true; else lastHop.prohibited = true;
+      return { done: true, hops: hops };
+    }
     // The router that had no route answers its own probe normally, then says "unreachable" to the next one.
     if (there.noRouteAt && hops.length && hops[hops.length - 1].ip) hops[hops.length - 1].unreachable = true;
     // Done only once the last router on the path has actually answered; otherwise traceroute keeps probing.
@@ -123,5 +159,11 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing'], function (l2,
     return { done: answered && (there.ok || !!there.noRouteAt), hops: hops };
   }
 
-  return { plan: plan, trace: trace };
+  // Would this packet get through? -> { delivered, denied, hops }. No replies are modelled (a one-way check).
+  function flow(lab, derived, sourceId, targetIp, pkt) {
+    var there = walk(lab, derived, sourceId, targetIp, pkt);
+    return { delivered: there.ok, denied: there.denied, hops: there.hops };
+  }
+
+  return { plan: plan, trace: trace, flow: flow };
 });

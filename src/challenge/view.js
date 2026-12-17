@@ -47,7 +47,9 @@ CT.define('challenge/view', [
       commandLog: function (role) { return device(role).runtime.commandLog; },
       resolveCommand: resolveCommand,
       // Pure plan, no ARP or log side effects.
-      ping: function (role, ip) { return ping.plan(lab, derive.deriveLab(lab), opts.deviceId(role), ip); },
+      // Would this packet cross the lab? (access lists included) -> { delivered, denied }
+      flow: function (role, ip, pkt) { return ping.flow(lab, derive.deriveLab(lab), opts.deviceId(role), ip, pkt); },
+      ping: function (role, ip, source) { return ping.plan(lab, derive.deriveLab(lab), opts.deviceId(role), ip, { srcIp: source || null }); },
       // One switch's view of a VLAN's spanning tree, or null.
       stp: function (role, vlanId) { return stp.instance(lab, derive.deriveLab(lab), vlanId)[opts.deviceId(role)] || null; },
       // One router's OSPF state and its routing table.

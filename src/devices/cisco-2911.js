@@ -83,7 +83,8 @@ CT.define('devices/cisco-2911', [], function () {
       '{{ip-routes}}',
       '!',
       'ip flow-export version 9',
-      '!', '!', '!', '!', '!', '!', '!', '!',
+      '!',
+      '{{acls}}', '!', '!', '!', '!', '!', '!', '!',
       '{{lines}}',
       '!', '!', '!',
       'end'
