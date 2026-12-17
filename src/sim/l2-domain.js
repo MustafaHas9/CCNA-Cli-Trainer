@@ -1,5 +1,5 @@
 // src/sim/l2-domain.js — which layer-3 endpoints can reach each other over up/up cables, per VLAN (ARCH §9.5). [P2-08]
-CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 'sim/ipv6-addr'], function (modelConfig, ip, vlan, stp, addr6) {
+CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 'sim/channel', 'sim/ipv6-addr'], function (modelConfig, ip, vlan, stp, channel, addr6) {
   'use strict';
 
   // The device's layer-3 interfaces that are up/up and have an address: router ports and subinterfaces, the
@@ -81,8 +81,10 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 
         if (id !== null && !blocked(peer.device, peer.port, id)) visitSwitch(peer.device, id, peer.port, path);
         return;
       }
+      // A bundled member port hears for its Port-channel (a routed Port-channel owns the address).
+      var heard = isSwitch(lab, peer.device) ? channel.logical(channel.compute(lab, derived), peer.device, peer.port) : peer.port;
       layer3(lab, derived, peer.device).forEach(function (e) {
-        if (modelConfig.parentOf(e.iface) === peer.port && e.tag === tag) add(e, path);
+        if (modelConfig.parentOf(e.iface) === heard && e.tag === tag) add(e, path);
       });
     }
 

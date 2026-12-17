@@ -31,7 +31,7 @@ CT.define('commands/interface/ip-address', ['util/ip', 'model/config'], function
       order: 40,
       lines: function (ifc, name, profile) {
         var typeDef = modelConfig.typeDefForName(name, profile);
-        if (typeDef && ((typeDef.kind === 'l2' && ifc.switchport) || typeDef.kind === 'pchan')) return []; // a routed port of a multilayer switch has no switchport
+        if (typeDef && ((typeDef.kind === 'l2' || typeDef.kind === 'pchan') && ifc.switchport)) return []; // a routed port of a multilayer switch has no switchport
         if (ifc.dhcp && ifc.dhcp.client) return [' ip address dhcp'];
         return ifc.ip ? [' ip address ' + ifc.ip.address + ' ' + ifc.ip.mask] : [' no ip address'];
       }

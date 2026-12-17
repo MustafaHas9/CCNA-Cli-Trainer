@@ -5,7 +5,7 @@ CT.define('commands/interface/channel-group', ['model/config'], function (modelC
   return {
     id: 'if.channel-group',
     modes: ['config-if', 'config-if-range'],
-    scope: { ifKinds: ['l2'] },
+    scope: { ifKinds: ['l2', 'routed'], needL3For: ['routed'] }, // a routed port joins a layer 3 Port-channel on a multilayer switch
     syntax: 'channel-group <number(1-6):group> mode {on|active|passive|desirable|auto}:mode',
     help: {
       'channel-group': 'Etherchannel/port bundling configuration',
@@ -40,13 +40,15 @@ CT.define('commands/interface/channel-group', ['model/config'], function (modelC
         return;
       }
       var po = 'Port-channel' + ctx.args.group;
+      var clash = ctx.modeContext.interfaces.filter(function (name) { return tree.interfaces[po] && (tree.interfaces[po].switchport === null) !== (tree.interfaces[name].switchport === null); })[0];
+      if (clash) { ctx.out.print('% Layer type of ' + clash + ' does not match ' + po + ' (routed ports need a routed Port-channel, switchports a switched one)'); return; }
       ctx.modeContext.interfaces.forEach(function (name) {
         var member = tree.interfaces[name];
         if (!tree.interfaces[po]) {
           // A new Port-channel starts from the first member's settings.
           ctx.out.print('Creating a port-channel interface Port-channel ' + ctx.args.group);
-          tree.interfaces[po] = modelConfig.defaultPortChannelConfig();
-          tree.interfaces[po].switchport = JSON.parse(JSON.stringify(member.switchport));
+          tree.interfaces[po] = modelConfig.defaultPortChannelConfig(ctx.profile);
+          tree.interfaces[po].switchport = member.switchport === null ? null : JSON.parse(JSON.stringify(member.switchport)); // a routed port makes a routed Port-channel
           tree.interfaces[po].stp = JSON.parse(JSON.stringify(member.stp));
         }
         member.channel = { group: ctx.args.group, mode: ctx.args.mode };

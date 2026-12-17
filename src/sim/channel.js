@@ -54,6 +54,7 @@ CT.define('sim/channel', ['model/config'], function (modelConfig) {
           g.speed += derived[id][m.port].oper.speed;
         });
         g.up = g.bundled.length > 0;
+        g.routed = po ? po.switchport === null : device.running.interfaces[g.members[0].port].switchport === null;
       });
     });
     return out;

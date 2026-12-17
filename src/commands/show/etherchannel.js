@@ -36,7 +36,7 @@ CT.define('commands/show/etherchannel', ['util/text', 'model/ifname'], function 
       numbers.forEach(function (n) {
         var g = groups[n];
         var members = g.members.map(function (m) { return ifname.short(m.port, ctx.profile) + '(' + m.state + ')'; }).join('    ');
-        lines.push(text.columns([String(n), 'Po' + n + '(S' + (g.up ? 'U' : 'D') + ')', g.proto || '-'], [7, 16, 10]) + members);
+        lines.push(text.columns([String(n), 'Po' + n + '(' + (g.routed ? 'R' : 'S') + (g.up ? 'U' : 'D') + ')', g.proto || '-'], [7, 16, 10]) + members);
       });
       ctx.out.lines(lines.concat(['']));
     }

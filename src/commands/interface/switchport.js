@@ -124,9 +124,9 @@ CT.define('commands/interface/switchport', ['model/vlan', 'model/config'], funct
         if (!ctx.profile.l3) { ctx.out.print('% Incomplete command.'); return; }
         ctx.modeContext.interfaces.forEach(function (name) {
           var cfg = ctx.config.interfaces[name];
-          if (modelConfig.isPortChannel(name)) return;
           if (ctx.negated) cfg.switchport = null;
           else if (!cfg.switchport) { cfg.switchport = modelConfig.defaultSwitchport(); cfg.ip = null; }
+          if (modelConfig.isPortChannel(name)) modelConfig.syncChannelMembers(ctx.config, name); // the members follow their Port-channel
         });
         ctx.configChanged('config');
       }

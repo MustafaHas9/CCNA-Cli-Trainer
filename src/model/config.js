@@ -79,11 +79,11 @@ CT.define('model/config', [], function () {
   // Port security: macs [{ mac, sticky }] are the configured (static) and sticky addresses; aging.time in minutes (0 = never).
   function defaultPortSec() { return { enabled: false, max: 1, violation: 'shutdown', sticky: false, macs: [], aging: { time: 0, type: 'absolute' } }; }
 
-  function defaultPortChannelConfig() {
+  function defaultPortChannelConfig(profile) {
     var cfg = defaultInterfaceConfig(null);
     cfg.switchport = defaultSwitchport();
     cfg.stp = defaultSpanningTree();
-    return cfg;
+    return profile && profile.l3 ? addRoutedFields(cfg) : cfg; // a multilayer switch's Port-channel can become routed
   }
 
   // A Port-channel's switchport and spanning tree settings are pushed onto its member ports.
@@ -129,7 +129,7 @@ CT.define('model/config', [], function () {
       if (!def) return;
       var kind = isSubinterface(name) ? 'subif' : def.kind;
       // A multilayer switch port that is not a switchport is a routed port.
-      if (kind === 'l2' && running && running.interfaces[name] && !running.interfaces[name].switchport) kind = 'routed';
+      if ((kind === 'l2' || kind === 'pchan') && running && running.interfaces[name] && !running.interfaces[name].switchport) kind = 'routed';
       if (kinds.indexOf(kind) === -1) kinds.push(kind);
       var own = def.speeds || [];
       speeds = speeds === null ? own.slice() : speeds.filter(function (s) { return own.indexOf(s) !== -1; });

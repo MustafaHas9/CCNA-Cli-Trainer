@@ -48,6 +48,7 @@ Version 1.0.0. What works today:
 - AAA: aaa new-model, authentication/authorization/accounting method lists, tacacs server / radius server sub-modes and the older host commands, login authentication on lines. Console logins and enable follow the method lists (local, line, enable, none; server groups are treated as unreachable and skipped, so a list with only a group locks you out). Challenge Day 59.
 - OSPF NSSA: area N nssa [default-information-originate] [no-summary], type 7 defaults (O*N2 inside the area, translated to O*E2 by the ABR for other areas), totally NSSA, stub/NSSA hello mismatch, show ip ospf area text. Challenge Day 60.
 - VRRP and GLBP: group election with state messages, virtual MACs (0000.5e00.01XX and 0007.b400.XXYY), VRRP owner priority 255 / preemption by default / timers / authentication / tracking, GLBP AVG and forwarders with round-robin, weighted and host-dependent load balancing, show vrrp/glbp [brief]. Challenge Day 61.
+- Layer 3 EtherChannel on the 3560: routed Port-channels (no switchport members, channel-group, IP address on the Port-channel, OSPF over it), show etherchannel summary (RU/RD flags), detail and port-channel. Challenge Day 62 (preset l3-channel).
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
@@ -61,7 +62,7 @@ Version 1.0.0. What works today:
   what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: layer 3 EtherChannel and show etherchannel detail, other routing protocols, and the later
+Not built yet: other routing protocols, and the later
 course days.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or

@@ -23,7 +23,7 @@ CT.define('commands/global/interface', ['model/config'], function (modelConfig) 
           return;
         }
         if (channel && !ctx.config.interfaces[name]) {
-          ctx.config.interfaces[name] = modelConfig.isLoopback(name) ? modelConfig.defaultLoopbackConfig() : (modelConfig.isSvi(name) ? modelConfig.defaultSviConfig(ctx.profile, name) : modelConfig.defaultPortChannelConfig());
+          ctx.config.interfaces[name] = modelConfig.isLoopback(name) ? modelConfig.defaultLoopbackConfig() : (modelConfig.isSvi(name) ? modelConfig.defaultSviConfig(ctx.profile, name) : modelConfig.defaultPortChannelConfig(ctx.profile));
           ctx.configChanged('config');
         }
         if (ctx.negated) {

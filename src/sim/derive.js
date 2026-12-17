@@ -98,7 +98,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
       var device = lab.devices[id];
       modelConfig.interfaceNames(device.profile, device.running).forEach(function (name) {
         var def = modelConfig.typeDefForName(name, device.profile);
-        if (def.kind === 'pchan') out[id][name] = channelState(device.running.interfaces[name], channels[id].groups[modelConfig.groupOf(name)]);
+        if (def.kind === 'pchan') out[id][name] = channelState(device.running.interfaces[name], channels[id].groups[modelConfig.groupOf(name)], out[id]);
         else if (def.kind === 'loopback') out[id][name] = loopbackState(device.running.interfaces[name]);
         else if (def.kind === 'svi' && !def.inert) out[id][name] = virtualState(device, name, vlanCarried(lab, device, name, upPorts[id]));
         else if (def.virtual) out[id][name] = virtualState(device, name, anyUp[id]);
@@ -120,14 +120,16 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
   }
 
   // A Port-channel is up while at least one member is bundled; its speed is the members' sum.
-  function channelState(cfg, group) {
+  function channelState(cfg, group, ports) {
     var admin = cfg.shutdown ? 'down' : 'up';
     var up = admin === 'up' && !!group && group.up;
+    // A routed Port-channel talks to whatever its first bundled member is cabled to.
+    var peer = up && cfg.switchport === null && group.bundled.length ? ports[group.bundled[0]].peer : null;
     return {
       admin: admin, link: up ? 'up' : 'down', protocol: up ? 'up' : 'down',
       status: admin === 'down' ? 'administratively down' : (up ? 'up' : 'down'),
       portStatus: admin === 'down' ? 'disabled' : (up ? 'connected' : 'notconnect'),
-      peer: null, oper: up ? { speed: group.speed, duplex: 'full', speedAuto: true, duplexAuto: true } : null, mismatch: false
+      peer: peer, oper: up ? { speed: group.speed, duplex: 'full', speedAuto: true, duplexAuto: true } : null, mismatch: false
     };
   }
 
