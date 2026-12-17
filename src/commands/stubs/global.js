@@ -86,7 +86,7 @@ CT.define('commands/stubs/global', [], function () {
   return words.map(function (w) {
     var spec = stub('stub.global.' + w[0], w[0], w[1]);
     // Reached by fallback from an interface mode, "ip ..." must not swallow what an L2 port rejects.
-    if (w[0] === 'ip') spec.scope = { ifKinds: ['routed', 'svi', 'subif'] };
+    if (w[0] === 'ip') spec.scope = { ifKinds: ['routed', 'svi', 'subif', 'loopback'] };
     if (['errdisable', 'mac', 'mls', 'monitor', 'vtp'].indexOf(w[0]) !== -1) spec.scope = { deviceKinds: ['switch'] };
     return spec;
   });

@@ -16,7 +16,7 @@ CT.define('commands/interface/ip-address', ['util/ip', 'model/config'], function
   return {
     id: 'if.ip-address',
     modes: ['config-if'],
-    scope: { ifKinds: ['routed', 'svi', 'subif'] },
+    scope: { ifKinds: ['routed', 'svi', 'subif', 'loopback'] },
     syntax: 'ip address <ipv4:ip> <ipv4:mask> [secondary]',
     help: {
       ip: 'Interface Internet Protocol config commands',
@@ -51,7 +51,8 @@ CT.define('commands/interface/ip-address', ['util/ip', 'model/config'], function
         ctx.out.print('Bad mask ' + ip.maskHex(mask) + ' for address ' + address);
         return;
       }
-      if (ip.classifyHost(address, mask) !== 'host') {
+      var hostRoute = mask === '255.255.255.255' && names.every(function (n) { return modelConfig.isLoopback(n); });
+      if (!hostRoute && ip.classifyHost(address, mask) !== 'host') {
         ctx.out.print('Bad mask /' + ip.maskToPrefix(mask) + ' for address ' + address);
         return;
       }

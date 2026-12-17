@@ -90,6 +90,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
       modelConfig.interfaceNames(device.profile, device.running).forEach(function (name) {
         var def = modelConfig.typeDefForName(name, device.profile);
         if (def.kind === 'pchan') out[id][name] = channelState(device.running.interfaces[name], channels[id].groups[modelConfig.groupOf(name)]);
+        else if (def.kind === 'loopback') out[id][name] = loopbackState(device.running.interfaces[name]);
         else if (def.virtual) out[id][name] = virtualState(device, name, anyUp[id]);
       });
     });
@@ -111,6 +112,15 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
       status: admin === 'down' ? 'administratively down' : (up ? 'up' : 'down'),
       portStatus: admin === 'down' ? 'disabled' : (up ? 'connected' : 'notconnect'),
       peer: null, oper: up ? { speed: group.speed, duplex: 'full', speedAuto: true, duplexAuto: true } : null, mismatch: false
+    };
+  }
+
+  function loopbackState(cfg) {
+    var down = !!cfg.shutdown;
+    return {
+      admin: down ? 'down' : 'up', link: down ? 'down' : 'up', protocol: down ? 'down' : 'up',
+      status: down ? 'administratively down' : 'up', portStatus: down ? 'disabled' : 'connected',
+      peer: null, oper: down ? null : { speed: 8000, duplex: 'full', speedAuto: true, duplexAuto: true }, mismatch: false
     };
   }
 

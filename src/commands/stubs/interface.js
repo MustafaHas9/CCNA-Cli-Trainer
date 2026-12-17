@@ -16,7 +16,7 @@ CT.define('commands/stubs/interface', [], function () {
       id: id,
       stub: true,
       modes: ['config-if', 'config-if-range'],
-      scope: L3_ONLY.indexOf(keyword) !== -1 ? { ifKinds: ['routed', 'svi', 'subif'] } : ROUTER_ONLY.indexOf(keyword) !== -1 ? { deviceKinds: ['router'] } : SWITCH_ONLY.indexOf(keyword) !== -1 ? { deviceKinds: ['switch'] } : null,
+      scope: L3_ONLY.indexOf(keyword) !== -1 ? { ifKinds: ['routed', 'svi', 'subif', 'loopback'] } : ROUTER_ONLY.indexOf(keyword) !== -1 ? { deviceKinds: ['router'] } : SWITCH_ONLY.indexOf(keyword) !== -1 ? { deviceKinds: ['switch'] } : null,
       syntax: keyword + ' [<line:rest>]',
       help: { '<line:rest>': 'Not yet implemented' }
     };

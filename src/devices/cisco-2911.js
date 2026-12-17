@@ -26,6 +26,17 @@ CT.define('devices/cisco-2911', [], function () {
         defaultShutdown: true
       },
       {
+        type: 'Loopback',
+        short: 'Lo',
+        cdpShort: 'Lo',
+        help: 'Loopback interface',
+        virtual: true,
+        range: [0, 2147483647],
+        fixed: [],
+        kind: 'loopback',
+        defaultShutdown: false
+      },
+      {
         type: 'Vlan',
         short: 'Vl',
         cdpShort: 'Vl',
@@ -67,6 +78,7 @@ CT.define('devices/cisco-2911', [], function () {
       'spanning-tree mode pvst',
       '!', '!', '!', '!', '!', '!',
       '{{interfaces}}',
+      '{{ospf}}',
       'ip classless',
       '{{ip-routes}}',
       '!',

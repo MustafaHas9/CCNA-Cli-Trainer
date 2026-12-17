@@ -12,7 +12,8 @@ CT.define('tests/unit/model-config.test', ['model/config', 'devices/cisco-2911']
         var tree = config.createDefaultTree(r2911);
         t.equal(tree.hostname, 'Router');
         t.deepEqual(tree.interfaces['GigabitEthernet0/0'], {
-          shutdown: true, description: null, ip: null, speed: 'auto', duplex: 'auto', cdp: true
+          shutdown: true, description: null, ip: null, speed: 'auto', duplex: 'auto', cdp: true,
+          ospf: { cost: null, priority: 1, hello: null, dead: null, network: null, area: null, pid: null }
         });
         t.equal(tree.interfaces.Vlan1.shutdown, true);
       } },

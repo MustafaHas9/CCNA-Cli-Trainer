@@ -24,5 +24,9 @@ CT.define('sim/syslog', [], function () {
       peerHost + ' ' + peerPort + ' (' + peerVlan + ').';
   }
 
-  return { nativeMismatch: nativeMismatch, linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
+  function ospfAdjacency(pid, neighborId, ifcName, from, to, reason) {
+    return '%OSPF-5-ADJCHG: Process ' + pid + ', Nbr ' + neighborId + ' on ' + ifcName + ' from ' + from + ' to ' + to + ', ' + reason;
+  }
+
+  return { ospfAdjacency: ospfAdjacency, nativeMismatch: nativeMismatch, linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
 });

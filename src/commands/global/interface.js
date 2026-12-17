@@ -11,18 +11,18 @@ CT.define('commands/global/interface', ['model/config'], function (modelConfig) 
       run: function (ctx) {
         var name = ctx.args.if;
         var sub = modelConfig.isSubinterface(name);
-        var channel = modelConfig.isPortChannel(name);
+        var channel = modelConfig.isDynamic(name);
         if (ctx.negated && channel) {
           delete ctx.config.interfaces[name];
           Object.keys(ctx.config.interfaces).forEach(function (other) {
             var cfg = ctx.config.interfaces[other];
-            if (cfg.channel && cfg.channel.group === modelConfig.groupOf(name)) cfg.channel = null;
+            if (modelConfig.isPortChannel(name) && cfg.channel && cfg.channel.group === modelConfig.groupOf(name)) cfg.channel = null;
           });
           ctx.configChanged('config');
           return;
         }
         if (channel && !ctx.config.interfaces[name]) {
-          ctx.config.interfaces[name] = modelConfig.defaultPortChannelConfig();
+          ctx.config.interfaces[name] = modelConfig.isLoopback(name) ? modelConfig.defaultLoopbackConfig() : modelConfig.defaultPortChannelConfig();
           ctx.configChanged('config');
         }
         if (ctx.negated) {

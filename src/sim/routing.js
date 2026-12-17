@@ -1,5 +1,5 @@
 // src/sim/routing.js — a router's routing table (connected, local, static) and longest-prefix lookup. [P4-01]
-CT.define('sim/routing', ['sim/l2-domain', 'util/ip'], function (l2, ip) {
+CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'util/ip'], function (l2, ospf, ip) {
   'use strict';
 
   function prefixLen(mask) { return ip.maskToPrefix(mask); }
@@ -19,7 +19,7 @@ CT.define('sim/routing', ['sim/l2-domain', 'util/ip'], function (l2, ip) {
     return best;
   }
 
-  // -> [{ code: 'C'|'L'|'S', network, mask, iface, nextHop, ad }] sorted by network then prefix length.
+  // -> [{ code: 'C'|'L'|'S'|'O', network, mask, iface, nextHop, ad }] sorted by network then prefix length.
   // A static route is installed only while its exit interface is up, or its next hop is covered by another
   // installed route (a connected one, or a static that itself resolved: recursive lookup). The default route is
   // never used to resolve a next hop. Among statics for one prefix the lowest administrative distance wins.
@@ -60,6 +60,19 @@ CT.define('sim/routing', ['sim/l2-domain', 'util/ip'], function (l2, ip) {
         }
         installed[key] = s.ad;
         routes.push({ code: 'S', network: s.network, mask: s.mask, iface: s.iface || null, nextHop: s.nextHop || null, ad: s.ad });
+      });
+    }
+
+    // OSPF routes (distance 110) lose to connected and to statics with a lower distance, and replace floating statics.
+    var learned = ospf.compute(lab, derived)[deviceId];
+    if (learned) {
+      learned.routes.forEach(function (o) {
+        var rivals = routes.filter(function (r) { return r.network === o.network && r.mask === o.mask; });
+        if (rivals.some(function (r) { return r.code === 'C' || r.ad <= ospf.AD; })) return;
+        routes = routes.filter(function (r) { return rivals.indexOf(r) === -1; });
+        o.hops.forEach(function (h) {
+          routes.push({ code: 'O', ext: o.type === 'E2' ? 'E2' : null, network: o.network, mask: o.mask, iface: h.iface, nextHop: h.via, ad: ospf.AD, metric: o.cost });
+        });
       });
     }
 

@@ -32,14 +32,28 @@ CT.define('model/config', [], function () {
       subs.forEach(function (s) { if (parentOf(s) === name) out.push(s); });
     });
     // Port-channels go after the ports and before the SVIs.
-    var channels = Object.keys(tree.interfaces).filter(isPortChannel).sort(function (a, b) { return groupOf(a) - groupOf(b); });
+    var channels = Object.keys(tree.interfaces).filter(isDynamic).sort(function (a, b) {
+      return a.replace(/\d+$/, '') === b.replace(/\d+$/, '') ? numberOf(a) - numberOf(b) : (a < b ? -1 : 1);
+    });
     var at = out.length;
     out.forEach(function (n, i) { if (at === out.length && typeDefForName(n, profile).virtual) at = i; });
     return out.slice(0, at).concat(channels, out.slice(at));
   }
 
   function isPortChannel(name) { return name.indexOf('Port-channel') === 0; }
-  function groupOf(name) { return parseInt(name.slice('Port-channel'.length), 10); }
+  function isLoopback(name) { return name.indexOf('Loopback') === 0; }
+  // Interfaces created by the user rather than listed in the profile.
+  function isDynamic(name) { return isPortChannel(name) || isLoopback(name); }
+  function numberOf(name) { return parseInt(name.replace(/^\D+/, ''), 10); }
+  function groupOf(name) { return numberOf(name); }
+
+  function defaultOspf() { return { cost: null, priority: 1, hello: null, dead: null, network: null, area: null, pid: null }; }
+
+  function defaultLoopbackConfig() {
+    var cfg = defaultInterfaceConfig(null);
+    cfg.ospf = defaultOspf();
+    return cfg;
+  }
 
   function defaultSwitchport() { return { mode: null, accessVlan: 1, nativeVlan: 1, allowed: null }; }
   function defaultSpanningTree() { return { cost: null, priority: 128, portfast: false }; }
@@ -66,6 +80,7 @@ CT.define('model/config', [], function () {
   function defaultSubinterfaceConfig() {
     var cfg = defaultInterfaceConfig(null);
     cfg.encapsulation = null; // { vlan, native }
+    cfg.ospf = defaultOspf();
     return cfg;
   }
 
@@ -95,7 +110,7 @@ CT.define('model/config', [], function () {
   }
 
   function defaultInterfaceConfig(typeDef) {
-    return {
+    var cfg = {
       shutdown: !!(typeDef && typeDef.defaultShutdown),
       description: null,
       ip: null,
@@ -103,6 +118,8 @@ CT.define('model/config', [], function () {
       duplex: 'auto',
       cdp: true
     };
+    if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
+    return cfg;
   }
 
   function defaultLineConfig(profile, lineKey) {
@@ -129,7 +146,11 @@ CT.define('model/config', [], function () {
       tree.ip.defaultGateway = null;
       tree.stp = { mode: 'pvst', priority: {} }; // priority: VLAN id -> configured bridge priority
     }
-    if (profile.kind === 'router') tree.ip.routes = [];
+    if (profile.kind === 'router') {
+      tree.ip.routes = [];
+      // OSPF: { pid, routerId, networks: [{ network, wildcard, area }], passive: [], passiveDefault, nonPassive: [], defaultOriginate, refBw }
+      tree.ospf = null;
+    }
 
     listInterfaceNames(profile).forEach(function (name) {
       var def = typeDefForName(name, profile);
@@ -151,6 +172,10 @@ CT.define('model/config', [], function () {
     listInterfaceNames: listInterfaceNames,
     interfaceNames: interfaceNames,
     isPortChannel: isPortChannel,
+    isLoopback: isLoopback,
+    isDynamic: isDynamic,
+    numberOf: numberOf,
+    defaultLoopbackConfig: defaultLoopbackConfig,
     groupOf: groupOf,
     defaultPortChannelConfig: defaultPortChannelConfig,
     syncChannelMembers: syncChannelMembers,

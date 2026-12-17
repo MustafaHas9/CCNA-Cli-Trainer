@@ -21,10 +21,18 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
 
   function codeColumn(r) {
     var code = r.code === 'S' && r.mask === '0.0.0.0' ? 'S*' : r.code;
+    if (r.code === 'O' && r.ext) code = r.mask === '0.0.0.0' ? 'O*' + r.ext : 'O ' + r.ext;
     return (code + '        ').slice(0, 6);
   }
 
+  function clock(ms) {
+    var s = Math.floor(ms / 1000);
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    return two(Math.floor(s / 3600)) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60);
+  }
+
   function tail(r) {
+    if (r.code === 'O') return ' [' + r.ad + '/' + r.metric + '] via ' + r.nextHop + ', ' + clock(r.age || 0) + ', ' + r.iface;
     if (r.code !== 'S') return ' is directly connected, ' + r.iface;
     if (r.nextHop) return ' [' + r.ad + '/0] via ' + r.nextHop + (r.iface ? ', ' + r.iface : '');
     return ' is directly connected, ' + r.iface;
@@ -60,7 +68,7 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
     var column = 0;
     routes.forEach(function (r) {
       var key = r.network + '/' + r.mask;
-      if (key === previous && r.code === 'S' && r.nextHop) {
+      if (key === previous && (r.code === 'S' || r.code === 'O') && r.nextHop) {
         out.push(new Array(column + 1).join(' ') + tail(r).slice(1));
         return;
       }
@@ -102,9 +110,19 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
     id: 'show.ip.route',
     modes: ['user-exec', 'priv-exec'],
     altScope: { route: { deviceKinds: ['router'] } },
-    syntax: 'show ip route',
+    syntax: 'show ip route [{connected|ospf|static}:protocol]',
     pipe: true,
-    help: { ip: 'IP information', route: 'IP routing table' },
-    run: function (ctx) { ctx.out.lines(render(ctx.lab.routeTable())); }
+    help: { ip: 'IP information', route: 'IP routing table', connected: 'Connected', ospf: 'Open Shortest Path First (OSPF)', static: 'Static routes' },
+    run: function (ctx) {
+      var all = ctx.lab.routeTable();
+      var wanted = { connected: ['C', 'L'], ospf: ['O'], static: ['S'] }[ctx.args.protocol];
+      var shown = wanted ? all.filter(function (r) { return wanted.indexOf(r.code) !== -1; }) : all;
+      var lines = render(shown);
+      if (wanted) {
+        var def = all.filter(function (r) { return r.mask === '0.0.0.0'; })[0];
+        lines[CODES.length] = !def ? 'Gateway of last resort is not set' : 'Gateway of last resort is ' + (def.nextHop || '0.0.0.0') + ' to network 0.0.0.0';
+      }
+      ctx.out.lines(lines);
+    }
   };
 });

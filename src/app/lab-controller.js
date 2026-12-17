@@ -1,12 +1,14 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, routing, macTable, stp, channel, vlan, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
   var BOOT_MS = 3000;
   var CDP_TICK_MS = 60000;
   var LINEPROTO_UP_DELAY_MS = 1000;
+  var ADJACENCY_UP_DELAY_MS = 4000;  // hello exchange and database sync
+  var DEAD_TIMER_MS = 40000;
 
   // createLab(lab, registry, clock) -> { forDevice(id) -> { lab, hooks }, attach(id, session) }.
   // A change on one device is diffed across the whole lab: the device's own messages join the burst of the
@@ -69,6 +71,32 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
       clock.schedule(delayMs, function () { sessions[id].deliver(text); });
     }
 
+    // Remember when each learned route and OSPF neighbour first appeared, so "show" can print how old it is.
+    function trackLearned(derived) {
+      Object.keys(lab.devices).forEach(function (id) {
+        var device = lab.devices[id];
+        if (device.profile.kind !== 'router') return;
+        var routes = device.runtime.routeSeen || (device.runtime.routeSeen = {});
+        var neighbors = device.runtime.neighborSeen || (device.runtime.neighborSeen = {});
+        var liveRoutes = {};
+        var liveNeighbors = {};
+        routing.table(lab, derived, id).forEach(function (r) {
+          if (r.code !== 'O') return;
+          var k = r.network + '/' + r.mask + '|' + r.nextHop;
+          liveRoutes[k] = true;
+          if (routes[k] === undefined) routes[k] = now();
+        });
+        var info = ospf.compute(lab, derived)[id];
+        ((info && info.neighbors) || []).forEach(function (n) {
+          var k = n.iface + '|' + n.rid;
+          liveNeighbors[k] = true;
+          if (neighbors[k] === undefined) neighbors[k] = now();
+        });
+        Object.keys(routes).forEach(function (k) { if (!liveRoutes[k]) delete routes[k]; });
+        Object.keys(neighbors).forEach(function (k) { if (!liveNeighbors[k]) delete neighbors[k]; });
+      });
+    }
+
     // opts: { source, log } the device whose command changed things; { quiet } a rebooting device says nothing;
     // { boot } a device that just finished booting.
     function publish(opts) {
@@ -80,13 +108,38 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         // A Port-channel that did not exist yet starts down, so its coming up is announced.
         Object.keys(next[id]).forEach(function (name) {
           if (modelConfig.isPortChannel(name) && !before[name]) before[name] = { status: 'down', protocol: 'down' };
+          // A new Loopback is announced as a local change, like a port brought up by hand.
+          if (modelConfig.isLoopback(name) && !before[name]) before[name] = { admin: 'down', status: 'down', protocol: 'down' };
         });
         events.diffDevice(before, next[id], modelConfig.interfaceNames(dev.profile, dev.running), id === opts.boot).forEach(function (e) {
           if (id === opts.source && e.delayMs === 0 && opts.log) opts.log(e.text);
           else later(id, e.text, e.delayMs);
         });
       });
+      // OSPF adjacencies reaching or leaving FULL are announced on the console.
+      var oldOspf = ospf.compute(lab, prev);
+      var newOspf = ospf.compute(lab, next);
+      Object.keys(lab.devices).forEach(function (id) {
+        if (id === opts.quiet) return;
+        function full(table) {
+          var set = {};
+          ((table[id] && table[id].neighbors) || []).forEach(function (n) { if (n.state === 'FULL') set[n.iface + '|' + n.rid] = n; });
+          return set;
+        }
+        var before = full(oldOspf);
+        var after = full(newOspf);
+        var pid = (newOspf[id] || oldOspf[id] || {}).pid;
+        Object.keys(after).forEach(function (k) {
+          if (!before[k]) later(id, syslog.ospfAdjacency(pid, after[k].rid, after[k].iface, 'LOADING', 'FULL', 'Loading Done'), ADJACENCY_UP_DELAY_MS);
+        });
+        Object.keys(before).forEach(function (k) {
+          if (after[k]) return;
+          var down = !next[id][before[k].iface] || next[id][before[k].iface].protocol !== 'up';
+          later(id, syslog.ospfAdjacency(pid, before[k].rid, before[k].iface, 'FULL', 'DOWN', down ? 'Neighbor Down: Interface down or detached' : 'Neighbor Down: Dead timer expired'), down ? 0 : DEAD_TIMER_MS);
+        });
+      });
       trackMismatch(next);
+      trackLearned(next);
       trackProtocol(next);
       // A link coming up is heard by CDP right after its line protocol, so switches learn the peer's MAC then.
       var newlyUp = Object.keys(lab.devices).some(function (id) {
@@ -115,8 +168,26 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           plan.dupAddr.forEach(function (d) { later(d.deviceId, d.text, 0); });
           macTable.learnFromPing(lab, derive.deriveLab(lab), plan, now());
         },
-        routeTable: function () { return routing.table(lab, derive.deriveLab(lab), id); },
+        // The routing table; learned routes carry how long (ms) they have been installed.
+        routeTable: function () {
+          var derived = derive.deriveLab(lab);
+          trackLearned(derived);
+          var seen = device.runtime.routeSeen;
+          return routing.table(lab, derived, id).map(function (r) {
+            if (r.code === 'O') r.age = now() - seen[r.network + '/' + r.mask + '|' + r.nextHop];
+            return r;
+          });
+        },
         traceRoute: function (targetIp) { return ping.trace(lab, derive.deriveLab(lab), id, targetIp); },
+        ospfRouterId: function (deviceId) { var i = ospf.compute(lab, derive.deriveLab(lab))[deviceId]; return i ? i.rid : null; },
+        // This router's OSPF view (sim/ospf.js) and the current time, for timers.
+        ospf: function () {
+          var derived = derive.deriveLab(lab);
+          trackLearned(derived);
+          var info = ospf.compute(lab, derived)[id] || null;
+          if (info) info.neighbors.forEach(function (n) { n.upFor = now() - device.runtime.neighborSeen[n.iface + '|' + n.rid]; });
+          return { info: info, now: now() };
+        },
         arpTable: function () { return arp.table(device, now()); },
         // The switch's dynamic MAC table: [{ vlan, mac, port, learnedAt }].
         macTable: function () { return macTable.entries(device, now()); },

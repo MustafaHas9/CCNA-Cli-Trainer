@@ -16,6 +16,10 @@ Version 1.0.0. What works today:
   PortFast, and `show spanning-tree`. It converges instantly; the listening and learning states are not simulated.
 - EtherChannel: channel-group with LACP, PAgP or on, Port-channel interfaces that push their settings to the
   members, show etherchannel summary, and a bundle that counts as one spanning tree port.
+- OSPF (single process, single area): router ospf, network statements and interface-level ip ospf, router ID
+  selection, passive interfaces, hello/dead/area/network-type matching, DR/BDR election, cost and ECMP, default-information
+  originate, loopbacks, show ip ospf neighbor/interface/summary, show ip protocols, O and O*E2 routes, adjacency syslog.
+  Challenge Days 24-26, and sandbox presets with three routers.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
@@ -29,7 +33,7 @@ Version 1.0.0. What works today:
   what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: VTP, BPDU guard and the other spanning tree guards, layer 3 EtherChannel and show etherchannel detail, dynamic routing, layer 3 switching, ACLs, NAT, DHCP and the later
+Not built yet: VTP, BPDU guard and the other spanning tree guards, layer 3 EtherChannel and show etherchannel detail, multi-area OSPF and other routing protocols, layer 3 switching, ACLs, NAT, DHCP and the later
 course days.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or
