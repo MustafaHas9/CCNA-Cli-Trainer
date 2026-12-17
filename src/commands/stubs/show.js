@@ -56,8 +56,7 @@ CT.define('commands/stubs/show', [], function () {
 
   var switchWords = [
     ['mac', 'MAC configuration'],
-    ['vlan', 'VTP VLAN status'],
-    ['vtp', 'VTP information']
+    ['vlan', 'VTP VLAN status']
   ];
 
   return words.map(function (w) { return stub('stub.show.' + w[0].replace(':', ''), MODES, w[0], w[1]); })

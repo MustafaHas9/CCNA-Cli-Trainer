@@ -71,15 +71,14 @@ CT.define('commands/stubs/global', [], function () {
     ['errdisable', 'Error disable'],
     ['mac', 'MAC configuration commands'],
     ['mls', 'mls global configuration commands'],
-    ['monitor', 'Monitoring different system events'],
-    ['vtp', 'Configure global VTP state']
+    ['monitor', 'Monitoring different system events']
   ];
 
   return words.map(function (w) {
     var spec = stub('stub.global.' + w[0], w[0], w[1]);
     // Reached by fallback from an interface mode, "ip ..." must not swallow what an L2 port rejects.
     if (w[0] === 'ip') spec.scope = { ifKinds: ['routed', 'svi', 'subif', 'loopback'] };
-    if (['errdisable', 'mac', 'mls', 'monitor', 'vtp'].indexOf(w[0]) !== -1) spec.scope = { deviceKinds: ['switch'] };
+    if (['errdisable', 'mac', 'mls', 'monitor'].indexOf(w[0]) !== -1) spec.scope = { deviceKinds: ['switch'] };
     return spec;
   });
 });

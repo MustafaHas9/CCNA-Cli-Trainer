@@ -41,6 +41,8 @@ Version 1.0.0. What works today:
   adjacencies over link-local addresses, DR/BDR election, intra-area and OE2 default routes in show ipv6 route, show ipv6 ospf [neighbor|interface [brief]], show ipv6 protocols. Challenge Day 54.
 - Multi-area OSPF: ABR detection, per-area SPF, inter-area (O IA) routes with summed cost, area range summarisation (incl. not-advertise), stub and totally stubby areas
   (O*IA default from the ABR), external defaults across areas, show ip ospf (ABR/ASBR, stub, ranges), show ip ospf border-routers. Challenge Day 55.
+- VTP: server / client / transparent / off modes, domain adoption, password (MD5 digest) matching, configuration revision rules (higher revision overwrites), relaying through transparent
+  switches, vtp version / pruning flags, client VLAN restrictions, show vtp status|password|counters. Challenge Day 56.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
