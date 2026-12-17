@@ -39,7 +39,7 @@ CT.define('tests/challenges/all-challenges.test', [
 
   function typeSolution(h, challenge) {
     Object.keys(challenge.solution).forEach(function (role) { h.type(role, challenge.solution[role].join('\n') + '\n'); });
-    h.advance(5000);
+    h.advance(12000);
   }
 
   function results(h, challenge) {

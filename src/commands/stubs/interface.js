@@ -5,7 +5,7 @@ CT.define('commands/stubs/interface', [], function () {
   'use strict';
 
   var ROUTER_ONLY = ['arp', 'bandwidth', 'crypto', 'custom-queue-list', 'delay', 'fair-queue', 'hold-queue', 'mac-address', 'mtu',
-    'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'standby', 'tx-ring-limit'];
+    'pppoe', 'pppoe-client', 'priority-group', 'service-policy', 'tx-ring-limit'];
   var SWITCH_ONLY = ['channel-protocol', 'mdix', 'mls', 'spanning-tree', 'storm-control', 'switchport'];
 
   // Not offered on switch front-panel ports, so "ip address" there fails at "ip" (ROADMAP P2-01).
@@ -46,7 +46,6 @@ CT.define('commands/stubs/interface', [], function () {
     ['priority-group', 'Assign a priority group to an interface'],
     ['service-policy', 'Configure QoS Service Policy'],
     ['shutdown', 'Shutdown the selected interface'],
-    ['standby', 'HSRP interface configuration commands'],
     ['tx-ring-limit', 'Configure PA level transmit ring limit'],
     // Catalyst 2960 only [V]
     ['channel-protocol', 'Select the channel protocol'],

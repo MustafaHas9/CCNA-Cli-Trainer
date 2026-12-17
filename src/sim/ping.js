@@ -1,5 +1,5 @@
 // src/sim/ping.js — decides whether a ping gets an answer, and what ARP/duplicate-address side effects it has (ARCH §9.5). [P2-08]
-CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'model/acl'], function (l2, arp, routing, natSim, acl) {
+CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'sim/hsrp', 'model/acl'], function (l2, arp, routing, natSim, hsrp, acl) {
   'use strict';
 
   var MAX_HOPS = 30;
@@ -9,7 +9,8 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'mo
   }
 
   function ownsIp(lab, derived, deviceId, address) {
-    return l2.l3Ifaces(lab, derived, deviceId).some(function (e) { return e.ip === address; });
+    return l2.l3Ifaces(lab, derived, deviceId).some(function (e) { return e.ip === address; }) ||
+      hsrp.activeAddresses(lab.devices[deviceId]).some(function (a) { return a.vip === address; });
   }
 
   function isRouter(lab, deviceId) { return lab.devices[deviceId].profile.kind === 'router'; }
@@ -41,6 +42,11 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'mo
   function answererFor(lab, derived, domain, address) {
     var i;
     for (i = 0; i < domain.length; i++) if (domain[i].ip === address) return domain[i];
+    // The active router of an HSRP group answers for the virtual address, with the virtual MAC.
+    for (i = 0; i < domain.length; i++) {
+      var virt = hsrp.activeAddresses(lab.devices[domain[i].device]).filter(function (a) { return a.vip === address && a.iface === domain[i].iface; })[0];
+      if (virt) return Object.assign({}, domain[i], { vmac: virt.vmac });
+    }
     // A NAT router answers for the inside-global addresses it can hand out.
     for (i = 0; i < domain.length; i++) {
       var running = lab.devices[domain[i].device].running;
@@ -56,7 +62,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'mo
   }
 
   function endpoint(lab, e) {
-    return { device: e.device, iface: e.iface, ip: e.ip, mac: arp.ifaceMac(lab.devices[e.device], e.iface) };
+    return { device: e.device, iface: e.iface, ip: e.ip, mac: e.vmac || arp.ifaceMac(lab.devices[e.device], e.iface) };
   }
 
   // The access list a router applies to a packet entering (dir 'in') or leaving (dir 'out') one of its interfaces.

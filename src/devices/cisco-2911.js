@@ -79,6 +79,7 @@ CT.define('devices/cisco-2911', [], function () {
       '!', '!', '!', '!', '!', '!', '!', '!', '!', '!', '!',
       'spanning-tree mode pvst',
       '!', '!', '!', '!', '!', '!',
+      '{{track}}',
       '{{interfaces}}',
       '{{ospf}}',
       '{{nat}}',

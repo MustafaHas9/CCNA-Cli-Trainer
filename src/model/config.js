@@ -59,6 +59,8 @@ CT.define('model/config', [], function () {
   }
 
   function defaultSwitchport() { return { mode: null, accessVlan: 1, nativeVlan: 1, allowed: null }; }
+  // HSRP: version 1 or 2, groups { number: { ip, priority, preempt, delay, hello, hold, auth, name, tracks: [{ id, decrement }] } }.
+  function defaultHsrp() { return { version: 1, groups: {} }; }
   function defaultSpanningTree() { return { cost: null, priority: 128, portfast: false, bpduguard: null }; } // bpduguard: null = follow the global default
   // Port security: macs [{ mac, sticky }] are the configured (static) and sticky addresses; aging.time in minutes (0 = never).
   function defaultPortSec() { return { enabled: false, max: 1, violation: 'shutdown', sticky: false, macs: [], aging: { time: 0, type: 'absolute' } }; }
@@ -88,6 +90,7 @@ CT.define('model/config', [], function () {
     cfg.ospf = defaultOspf();
     cfg.accessGroup = defaultAccessGroup();
     cfg.nat = null;
+    cfg.hsrp = defaultHsrp();
     return cfg;
   }
 
@@ -126,7 +129,7 @@ CT.define('model/config', [], function () {
       cdp: true
     };
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
-    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; } // nat: 'inside' | 'outside'
+    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; cfg.hsrp = defaultHsrp(); } // nat: 'inside' | 'outside'
     return cfg;
   }
 
@@ -174,6 +177,8 @@ CT.define('model/config', [], function () {
       tree.acls = [];
       // NAT: pools [{ name, start, end, mask }], static [{ local, global }], rules [{ acl, pool | interface, overload }].
       tree.nat = { pools: [], static: [], rules: [] };
+      // Object tracking for HSRP: [{ id, iface }] (interface line-protocol).
+      tree.tracks = [];
       // DHCP server: excluded [{ low, high }], pools [{ name, network, mask, routers: [], dns: [], domain, lease: { days, hours, minutes } | 'infinite' | null }].
       tree.dhcp = { excluded: [], pools: [] };
     }

@@ -33,6 +33,8 @@ Version 1.0.0. What works today:
 - Switch security: port security (maximum, sticky, static addresses, protect/restrict/shutdown, aging), err-disable with recovery,
   PortFast and BPDU guard, DHCP snooping (trusted ports, rogue-server blocking, binding table), Dynamic ARP Inspection, show port-security,
   show errdisable recovery. Challenge Days 47-48.
+- HSRP v1/v2: virtual IP and MAC, priority, preempt (with delay), timers, authentication, interface tracking, election with
+  incumbent stickiness, state-change messages, failover for hosts using the virtual gateway, show standby [brief], show track. Challenge Day 52.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,

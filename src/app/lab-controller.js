@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -102,6 +102,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
     // { boot } a device that just finished booting.
     var dhcpTimer = false;
     var secTimer = null;
+    var hsrpTimer = null;
 
     function publish(opts) {
       var next = derive.deriveLab(lab);
@@ -118,6 +119,12 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         if (secured.nextAt !== null && clock && secTimer !== secured.nextAt) {
           secTimer = secured.nextAt;
           clock.schedule(secured.nextAt - now() + 50, function () { secTimer = null; publish({}); });
+        }
+        var standby = hsrp.reconcile(lab, next, now());
+        standby.events.forEach(function (e) { later(e.device, e.text, 0); });
+        if (standby.nextAt !== null && clock && hsrpTimer !== standby.nextAt) {
+          hsrpTimer = standby.nextAt;
+          clock.schedule(standby.nextAt - now() + 50, function () { hsrpTimer = null; publish({}); });
         }
         if (!leased.changed && !secured.changed) break;
         next = derive.deriveLab(lab);
@@ -203,6 +210,16 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         secureAddresses: function (port) { return portSec.secureAddresses(device, port, now()); },
         portSecState: function (port) { return (device.runtime.portSec || {})[port] || null; },
         errdisabled: function () { return device.runtime.errdisabled || {}; },
+        // HSRP: the state of every group on this router ([{ iface, group, state, ... }]), plus the tracked objects.
+        hsrpGroups: function () {
+          var table = device.runtime.hsrp || {};
+          return Object.keys(table).map(function (k) { return table[k]; });
+        },
+        trackState: function (trackId) {
+          var t = device.running.tracks.filter(function (x) { return x.id === trackId; })[0];
+          var st = t && derive.deriveLab(lab)[id][t.iface];
+          return t ? { iface: t.iface, up: !!st && st.protocol === 'up' } : null;
+        },
         // NTP: which servers answer, and whether this clock is synchronised.
         ntpStatus: function () { return ntpSim.status(lab, derive.deriveLab(lab), id, now()); },
         // This router's NAT table: configured static mappings first, then the live entries, and the counters.
