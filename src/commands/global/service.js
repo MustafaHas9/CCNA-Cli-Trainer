@@ -7,6 +7,9 @@ CT.define('commands/global/service', ['util/hash'], function (hash) {
       tree.enable.password = hash.type7Encode(tree.enable.password);
       tree.enable.passwordEncrypted = true;
     }
+    (tree.users || []).forEach(function (u) {
+      if (u.kind === 'password' && u.enc === 0) { u.value = hash.type7Encode(u.value); u.enc = 7; }
+    });
     Object.keys(tree.lines).forEach(function (key) {
       var line = tree.lines[key];
       if (line.password && !line.passwordEncrypted) {

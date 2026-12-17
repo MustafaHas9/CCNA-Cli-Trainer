@@ -27,6 +27,9 @@ Version 1.0.0. What works today:
   show ip nat translations/statistics, clear ip nat translation *. Challenge Days 37-38.
 - DHCP: excluded addresses and pools (network, default-router, dns-server, domain-name, lease), ip address dhcp clients,
   ip helper-address relay with a reachability check, show ip dhcp binding/pool, default route with AD 254. Challenge Day 28.
+- Management: local users (secret/password, privilege), ip domain-name, RSA keys and SSH (crypto key generate rsa, show ip ssh,
+  show crypto key mypubkey rsa), login local, transport input, one-line banners, syslog (logging host/buffered/trap/console), NTP
+  (ntp master/server, show ntp status/associations, reachability-based sync), SNMP communities. Challenge Days 41-42.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,

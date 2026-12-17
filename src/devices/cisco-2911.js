@@ -71,6 +71,7 @@ CT.define('devices/cisco-2911', [], function () {
       '!', '!', '!', '!', '!',
       '{{dhcp}}',
       '{{ip-global}}',
+      '{{users}}',
       'ip cef',
       'no ipv6 cef',
       '!', '!', '!', '!',
@@ -87,7 +88,10 @@ CT.define('devices/cisco-2911', [], function () {
       'ip flow-export version 9',
       '!',
       '{{acls}}', '!', '!', '!', '!', '!', '!', '!',
+      '{{mgmt}}',
+      '{{banner}}',
       '{{lines}}',
+      '{{ntp}}',
       '!', '!', '!',
       'end'
     ],

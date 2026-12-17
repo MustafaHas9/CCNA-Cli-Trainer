@@ -134,6 +134,8 @@ CT.define('model/config', [], function () {
       password: null,
       accessClass: { in: null, out: null },
       login: !!lineDefaults.login,
+      loginLocal: false,
+      transport: null, // null = the IOS default (all); otherwise ['telnet', 'ssh'] | ['none'] ...
       execTimeout: [10, 0],
       loggingSynchronous: false
     };
@@ -144,7 +146,12 @@ CT.define('model/config', [], function () {
       hostname: profile.defaultHostname,
       service: { passwordEncryption: false },
       enable: { secret: null, password: null },
-      ip: { domainLookup: true },
+      ip: { domainLookup: true, domainName: null, sshVersion: null },
+      users: [], // { name, privilege, kind: 'secret'|'password', enc: 0|5|7, value }
+      banner: { motd: null, login: null, exec: null },
+      logging: { hosts: [], buffered: null, console: null, trap: null, monitor: null },
+      ntp: { servers: [], master: null },
+      snmp: { communities: [], location: null, contact: null, hosts: [], traps: false },
       cdp: { run: true, timer: 60, holdtime: 180 },
       interfaces: {},
       lines: {}
