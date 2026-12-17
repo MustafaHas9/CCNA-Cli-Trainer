@@ -22,7 +22,8 @@ CT.define('engine/running-config', ['model/config'], function (modelConfig) {
   function interfaceBlock(specs, profile, tree) {
     var hooks = hooksFor(specs, 'interface');
     var out = [];
-    modelConfig.interfaceNames(profile, tree).forEach(function (name) {
+    var names = modelConfig.interfaceNames(profile, tree);
+    names.filter(modelConfig.isPortChannel).concat(names.filter(function (n) { return !modelConfig.isPortChannel(n); })).forEach(function (name) {
       out.push('interface ' + name);
       var ifc = tree.interfaces[name];
       hooks.forEach(function (spec) {

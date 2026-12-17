@@ -1,5 +1,5 @@
 // src/commands/show/interfaces.js — "show interfaces [name]": full per-interface detail (IOS-BEHAVIOR §14.4, §14.5). [P1-12, P2-01]
-CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], function (ip, mac, modelConfig) {
+CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config', 'model/ifname'], function (ip, mac, modelConfig, ifname) {
   'use strict';
 
   function duplexSpeedLabel(ifc) {
@@ -105,7 +105,45 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config'], f
     ]);
   }
 
+  function renderPortChannel(ctx, name) {
+    var derived = ctx.lab.iface(name);
+    var group = ctx.lab.etherchannel().groups[modelConfig.groupOf(name)];
+    var members = group ? group.bundled : [];
+    var address = switchAddress(ctx.profile, members.length ? members[0] : 'Vlan1');
+    var speed = group ? group.speed : 0;
+    return [
+      firstLine(name, derived),
+      '  Hardware is EtherChannel, address is ' + address + ' (bia ' + address + ')',
+      '  MTU 1500 bytes, BW ' + speed * 1000 + ' Kbit, DLY 10 usec,',
+      '     reliability 255/255, txload 1/255, rxload 1/255',
+      '  Encapsulation ARPA, loopback not set',
+      '  Keepalive set (10 sec)',
+      '  Full-duplex, ' + speed + 'Mb/s',
+      '  input flow-control is off, output flow-control is off',
+      '  Members in this channel: ' + members.map(function (m) { return ifname.short(m, ctx.profile); }).join(' '),
+      '  ARP type: ARPA, ARP Timeout 04:00:00',
+      '  Last input never, output never, output hang never',
+      '  Last clearing of "show interface" counters never',
+      '  Input queue: 0/75/0/0 (size/max/drops/flushes); Total output drops: 0',
+      '  Queueing strategy: fifo',
+      '  Output queue: 0/40 (size/max)',
+      '  5 minute input rate 0 bits/sec, 0 packets/sec',
+      '  5 minute output rate 0 bits/sec, 0 packets/sec',
+      '     0 packets input, 0 bytes, 0 no buffer',
+      '     Received 0 broadcasts (0 multicast)',
+      '     0 runts, 0 giants, 0 throttles',
+      '     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored',
+      '     0 input packets with dribble condition detected',
+      '     0 packets output, 0 bytes, 0 underruns',
+      '     0 output errors, 0 collisions, 0 interface resets',
+      '     0 babbles, 0 late collision, 0 deferred',
+      '     0 lost carrier, 0 no carrier',
+      '     0 output buffer failures, 0 output buffers swapped out'
+    ];
+  }
+
   function renderInterface(ctx, name) {
+    if (modelConfig.isPortChannel(name)) return renderPortChannel(ctx, name);
     if (ctx.profile.kind === 'switch') {
       return modelConfig.typeDefForName(name, ctx.profile).kind === 'l2' ? renderSwitchPort(ctx, name) : renderSwitchSvi(ctx, name);
     }

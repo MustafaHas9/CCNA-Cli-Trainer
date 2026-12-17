@@ -1,7 +1,7 @@
 // src/challenge/view.js — the read-only window validators use to look at a running challenge lab (ARCH §8.3). [P3-02]
 CT.define('challenge/view', [
-  'engine/matcher', 'engine/tokenizer', 'engine/running-config', 'sim/derive', 'sim/ping', 'sim/stp', 'model/ifname'
-], function (matcher, tokenizer, runningConfig, derive, ping, stp, ifname) {
+  'engine/matcher', 'engine/tokenizer', 'engine/running-config', 'sim/derive', 'sim/ping', 'sim/stp', 'sim/channel', 'model/ifname'
+], function (matcher, tokenizer, runningConfig, derive, ping, stp, channel, ifname) {
   'use strict';
 
   // opts: { lab, deviceId(role), registry, facade(role) (the controller's ctx.lab for that device), modeOf(role) }
@@ -50,6 +50,8 @@ CT.define('challenge/view', [
       ping: function (role, ip) { return ping.plan(lab, derive.deriveLab(lab), opts.deviceId(role), ip); },
       // One switch's view of a VLAN's spanning tree, or null.
       stp: function (role, vlanId) { return stp.instance(lab, derive.deriveLab(lab), vlanId)[opts.deviceId(role)] || null; },
+      // One switch's EtherChannel groups.
+      etherchannel: function (role) { return channel.compute(lab, derive.deriveLab(lab))[opts.deviceId(role)]; },
       cdpNeighbors: function (role) { return opts.facade(role).cdpNeighbors(); },
       modeOf: function (role) { return opts.modeOf(role); }
     };

@@ -1,5 +1,5 @@
 // src/sim/mac-table.js — a switch's dynamic MAC address table: what it learns, when it ages out (ARCH §9.6). [P2-09]
-CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config', 'sim/stp'], function (arp, cdp, vlan, modelConfig, stp) {
+CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config', 'sim/stp', 'sim/channel'], function (arp, cdp, vlan, modelConfig, stp, channel) {
   'use strict';
 
   var AGE_MS = 300000;
@@ -37,6 +37,7 @@ CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config', 
   // CDP frames from a peer that has CDP on (globally and on its port) teach the switch the peer port's MAC.
   function learnFromCdp(lab, derived, nowMs) {
     var blocked = stp.blocker(lab, derived);
+    var channels = channel.compute(lab, derived);
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
       if (device.profile.kind !== 'switch') return;
@@ -46,7 +47,7 @@ CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config', 
         var peer = lab.devices[st.peer.device];
         if (!cdp.portSpeaks(peer, st.peer.port)) return;
         var vlanId = vlan.ingress(lab, device, port, st.peer, null);
-        if (vlanId !== null && !blocked(id, port, vlanId)) learn(device, arp.ifaceMac(peer, st.peer.port).toLowerCase(), port, nowMs, vlanId);
+        if (vlanId !== null && !blocked(id, port, vlanId)) learn(device, arp.ifaceMac(peer, st.peer.port).toLowerCase(), channel.logical(channels, id, port), nowMs, vlanId);
       });
     });
   }
@@ -54,11 +55,12 @@ CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config', 
   // A ping teaches every switch it crosses: the sender on the port it came in on, the answerer on the way out.
   function learnFromPing(lab, derived, plan, nowMs) {
     if (!plan.reachable) return;
+    var channels = channel.compute(lab, derived);
     plan.hops.forEach(function (hop) {
       hop.path.forEach(function (step) {
         var here = lab.devices[step.device];
-        if (step.inPort) learn(here, hop.from.mac.toLowerCase(), step.inPort, nowMs, step.vlan);
-        if (step.outPort) learn(here, hop.to.mac.toLowerCase(), step.outPort, nowMs, step.vlan);
+        if (step.inPort) learn(here, hop.from.mac.toLowerCase(), channel.logical(channels, step.device, step.inPort), nowMs, step.vlan);
+        if (step.outPort) learn(here, hop.to.mac.toLowerCase(), channel.logical(channels, step.device, step.outPort), nowMs, step.vlan);
       });
     });
   }

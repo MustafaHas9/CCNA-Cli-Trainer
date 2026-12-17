@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/routing', 'sim/mac-table', 'sim/stp', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, routing, macTable, stp, vlan, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, routing, macTable, stp, channel, vlan, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -76,7 +76,12 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
       Object.keys(lab.devices).forEach(function (id) {
         if (id === opts.quiet) return;
         var dev = lab.devices[id];
-        events.diffDevice(prev[id], next[id], modelConfig.listInterfaceNames(dev.profile), id === opts.boot).forEach(function (e) {
+        var before = Object.assign({}, prev[id]);
+        // A Port-channel that did not exist yet starts down, so its coming up is announced.
+        Object.keys(next[id]).forEach(function (name) {
+          if (modelConfig.isPortChannel(name) && !before[name]) before[name] = { status: 'down', protocol: 'down' };
+        });
+        events.diffDevice(before, next[id], modelConfig.interfaceNames(dev.profile, dev.running), id === opts.boot).forEach(function (e) {
           if (id === opts.source && e.delayMs === 0 && opts.log) opts.log(e.text);
           else later(id, e.text, e.delayMs);
         });
@@ -116,7 +121,17 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         // The switch's dynamic MAC table: [{ vlan, mac, port, learnedAt }].
         macTable: function () { return macTable.entries(device, now()); },
         // Operational trunking of a switch port: 'trunk' or 'access'.
-        portMode: function (name) { return vlan.operMode(lab, device, name, derive.deriveLab(lab)[id][name].peer); },
+        portMode: function (name) {
+          var derived = derive.deriveLab(lab);
+          var peer = derived[id][name].peer;
+          if (modelConfig.isPortChannel(name)) {
+            var group = channel.compute(lab, derived)[id].groups[modelConfig.groupOf(name)];
+            peer = group && group.bundled.length ? derived[id][group.bundled[0]].peer : null;
+          }
+          return vlan.operMode(lab, device, name, peer);
+        },
+        // This switch's EtherChannel groups (sim/channel.js).
+        etherchannel: function () { return channel.compute(lab, derive.deriveLab(lab))[id]; },
         // This switch's view of one VLAN's spanning tree (null when it runs none), and the VLANs that have one.
         stpInstance: function (v) { return stp.instance(lab, derive.deriveLab(lab), v)[id] || null; },
         stpVlans: function () { return stp.vlansOf(lab, derive.deriveLab(lab), id); },

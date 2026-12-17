@@ -1,10 +1,16 @@
 // src/sim/stp.js — per-VLAN spanning tree: root election, port roles and what is blocked. Converges instantly. [P4-06]
-CT.define('sim/stp', ['model/config', 'model/vlan'], function (modelConfig, vlan) {
+CT.define('sim/stp', ['model/config', 'model/vlan', 'sim/channel'], function (modelConfig, vlan, channel) {
   'use strict';
 
   var DEFAULT_PRIORITY = 32768;
 
-  function defaultCost(speed) { return speed >= 1000 ? 4 : (speed >= 100 ? 19 : 100); }
+  function defaultCost(speed) {
+    if (speed >= 10000) return 2;
+    if (speed >= 2000) return 3;
+    if (speed >= 1000) return 4;
+    if (speed >= 200) return 12;
+    return speed >= 100 ? 19 : 100;
+  }
 
   function isSwitch(device) { return device.profile.kind === 'switch'; }
 
@@ -30,11 +36,13 @@ CT.define('sim/stp', ['model/config', 'model/vlan'], function (modelConfig, vlan
 
   function instance(lab, derived, v) {
     var bridges = {};
+    var channels = channel.compute(lab, derived);
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
       if (!isSwitch(device) || device.runtime.state === 'booting') return;
       var names = switchPorts(device);
-      var ports = names.filter(function (p) { return carries(lab, derived, id, p, v); }).map(function (p) {
+      var bundled = channels[id];
+      var ports = names.filter(function (p) { return !bundled.portToGroup[p] && carries(lab, derived, id, p, v); }).map(function (p) {
         var cfg = device.running.interfaces[p].stp;
         var oper = derived[id][p].oper;
         return {
@@ -42,6 +50,16 @@ CT.define('sim/stp', ['model/config', 'model/vlan'], function (modelConfig, vlan
           cost: cfg.cost === null ? defaultCost(oper.speed) : cfg.cost,
           edge: cfg.portfast, half: oper.duplex === 'half', role: 'Desg'
         };
+      });
+      // Each working bundle is one port, numbered 64 for Port-channel 1 upward.
+      Object.keys(bundled.groups).forEach(function (n) {
+        var g = bundled.groups[n];
+        if (!g.up || !g.bundled.some(function (p) { return carries(lab, derived, id, p, v); })) return;
+        var cfg = device.running.interfaces['Port-channel' + n].stp;
+        ports.push({
+          name: 'Port-channel' + n, members: g.bundled, number: 63 + Number(n), priority: cfg.priority,
+          cost: cfg.cost === null ? defaultCost(g.speed) : cfg.cost, edge: false, half: false, role: 'Desg'
+        });
       });
       if (!ports.length) return;
       var configured = device.running.stp.priority[v];
@@ -58,9 +76,9 @@ CT.define('sim/stp', ['model/config', 'model/vlan'], function (modelConfig, vlan
     }
     // The switch at the far end, when both ends are in this VLAN's tree.
     function far(id, port) {
-      var peer = derived[id][port.name].peer;
+      var peer = derived[id][port.members ? port.members[0] : port.name].peer;
       if (!peer || peer.device === id) return null;
-      var other = portOf(peer.device, peer.port);
+      var other = portOf(peer.device, channel.logical(channels, peer.device, peer.port));
       return other ? { bridge: bridges[peer.device], port: other } : null;
     }
 
@@ -117,7 +135,9 @@ CT.define('sim/stp', ['model/config', 'model/vlan'], function (modelConfig, vlan
     var cache = {};
     return function (id, port, v) {
       var tree = cache[v] || (cache[v] = instance(lab, derived, v));
-      return !!tree[id] && tree[id].ports.some(function (p) { return p.name === port && p.role === 'Altn'; });
+      return !!tree[id] && tree[id].ports.some(function (p) {
+        return p.role === 'Altn' && (p.name === port || (p.members && p.members.indexOf(port) !== -1));
+      });
     };
   }
 

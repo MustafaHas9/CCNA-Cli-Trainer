@@ -39,6 +39,17 @@ CT.define('devices/cisco-2960', [], function () {
         defaultShutdown: false
       },
       {
+        type: 'Port-channel',
+        short: 'Po',
+        cdpShort: 'Po',
+        help: 'Ethernet Channel of interfaces',
+        virtual: true,
+        range: [1, 6],
+        fixed: [],
+        kind: 'pchan',
+        defaultShutdown: false
+      },
+      {
         type: 'Vlan',
         short: 'Vl',
         cdpShort: 'Vl',

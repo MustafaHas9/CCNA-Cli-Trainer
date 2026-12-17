@@ -1,12 +1,12 @@
 // src/commands/interface/spanning-tree.js — per-port cost, priority and PortFast. [P4-06]
-CT.define('commands/interface/spanning-tree', [], function () {
+CT.define('commands/interface/spanning-tree', ['model/config'], function (modelConfig) {
   'use strict';
 
   var BASE = { 'spanning-tree': 'Spanning Tree Subsystem' };
 
   function spec(id, syntax, help, noSyntax, order, line, example, run) {
     return {
-      id: id, modes: ['config-if', 'config-if-range'], scope: { ifKinds: ['l2'] }, syntax: syntax,
+      id: id, modes: ['config-if', 'config-if-range'], scope: { ifKinds: ['l2', 'pchan'] }, syntax: syntax,
       help: Object.assign({}, BASE, help), no: { syntax: noSyntax },
       render: { section: 'interface', order: order, lines: function (ifc) { return ifc.stp ? line(ifc.stp) : []; } },
       examples: [example], examplesOn: 'switch', run: run
@@ -14,7 +14,10 @@ CT.define('commands/interface/spanning-tree', [], function () {
   }
 
   function each(ctx, fn) {
-    ctx.modeContext.interfaces.forEach(function (name) { fn(ctx.config.interfaces[name].stp, name); });
+    ctx.modeContext.interfaces.forEach(function (name) {
+      fn(ctx.config.interfaces[name].stp, name);
+      if (modelConfig.isPortChannel(name)) modelConfig.syncChannelMembers(ctx.config, name);
+    });
     ctx.configChanged('config');
   }
 

@@ -1,12 +1,15 @@
 // src/commands/interface/switchport.js — access and trunk settings of a switch port. [P4-04]
-CT.define('commands/interface/switchport', ['model/vlan'], function (vlan) {
+CT.define('commands/interface/switchport', ['model/vlan', 'model/config'], function (vlan, modelConfig) {
   'use strict';
 
   var MODES = ['config-if', 'config-if-range'];
-  var L2 = { ifKinds: ['l2'] };
+  var L2 = { ifKinds: ['l2', 'pchan'] };
 
   function each(ctx, fn) {
-    ctx.modeContext.interfaces.forEach(function (name) { fn(ctx.config.interfaces[name].switchport); });
+    ctx.modeContext.interfaces.forEach(function (name) {
+      fn(ctx.config.interfaces[name].switchport);
+      if (modelConfig.isPortChannel(name)) modelConfig.syncChannelMembers(ctx.config, name);
+    });
     ctx.configChanged('config');
   }
 

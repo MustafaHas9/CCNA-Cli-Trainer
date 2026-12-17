@@ -8,7 +8,7 @@ CT.define('model/ifname', ['util/text'], function () {
   // 0-based offset into the ORIGINAL input string of the invalid component.
   function parse(inputRaw, profile) {
     var input = String(inputRaw).trim();
-    var m = /^([A-Za-z]+)( ?)(.*)$/.exec(input);
+    var m = /^([A-Za-z][A-Za-z-]*)( ?)(.*)$/.exec(input);
     if (!m || !m[1]) return { ok: false, column: 0 };
 
     var letters = m[1];

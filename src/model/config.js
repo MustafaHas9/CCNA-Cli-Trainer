@@ -31,7 +31,36 @@ CT.define('model/config', [], function () {
       out.push(name);
       subs.forEach(function (s) { if (parentOf(s) === name) out.push(s); });
     });
-    return out;
+    // Port-channels go after the ports and before the SVIs.
+    var channels = Object.keys(tree.interfaces).filter(isPortChannel).sort(function (a, b) { return groupOf(a) - groupOf(b); });
+    var at = out.length;
+    out.forEach(function (n, i) { if (at === out.length && typeDefForName(n, profile).virtual) at = i; });
+    return out.slice(0, at).concat(channels, out.slice(at));
+  }
+
+  function isPortChannel(name) { return name.indexOf('Port-channel') === 0; }
+  function groupOf(name) { return parseInt(name.slice('Port-channel'.length), 10); }
+
+  function defaultSwitchport() { return { mode: null, accessVlan: 1, nativeVlan: 1, allowed: null }; }
+  function defaultSpanningTree() { return { cost: null, priority: 128, portfast: false }; }
+
+  function defaultPortChannelConfig() {
+    var cfg = defaultInterfaceConfig(null);
+    cfg.switchport = defaultSwitchport();
+    cfg.stp = defaultSpanningTree();
+    return cfg;
+  }
+
+  // A Port-channel's switchport and spanning tree settings are pushed onto its member ports.
+  function syncChannelMembers(tree, poName) {
+    var po = tree.interfaces[poName];
+    var group = groupOf(poName);
+    Object.keys(tree.interfaces).forEach(function (name) {
+      var ifc = tree.interfaces[name];
+      if (!ifc.channel || ifc.channel.group !== group) return;
+      ifc.switchport = JSON.parse(JSON.stringify(po.switchport));
+      ifc.stp = JSON.parse(JSON.stringify(po.stp));
+    });
   }
 
   function defaultSubinterfaceConfig() {
@@ -106,8 +135,9 @@ CT.define('model/config', [], function () {
       var def = typeDefForName(name, profile);
       tree.interfaces[name] = defaultInterfaceConfig(def);
       // mode null is the 2960 default, dynamic auto; allowed null means every VLAN.
-      if (def && def.kind === 'l2') tree.interfaces[name].switchport = { mode: null, accessVlan: 1, nativeVlan: 1, allowed: null };
-      if (def && def.kind === 'l2') tree.interfaces[name].stp = { cost: null, priority: 128, portfast: false };
+      if (def && def.kind === 'l2') tree.interfaces[name].switchport = defaultSwitchport();
+      if (def && def.kind === 'l2') tree.interfaces[name].channel = null; // { group, mode }
+      if (def && def.kind === 'l2') tree.interfaces[name].stp = defaultSpanningTree();
     });
 
     (profile.lineBlocks || []).forEach(function (lineKey) {
@@ -120,6 +150,10 @@ CT.define('model/config', [], function () {
   return {
     listInterfaceNames: listInterfaceNames,
     interfaceNames: interfaceNames,
+    isPortChannel: isPortChannel,
+    groupOf: groupOf,
+    defaultPortChannelConfig: defaultPortChannelConfig,
+    syncChannelMembers: syncChannelMembers,
     isSubinterface: isSubinterface,
     parentOf: parentOf,
     defaultSubinterfaceConfig: defaultSubinterfaceConfig,

@@ -1,5 +1,5 @@
 // src/sim/derive.js — derived (operational) interface state from config and the cabling (ARCH §9). [P1-12, P2-03]
-CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'model/vlan'], function (modelConfig, topology, linkState, vlan) {
+CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'model/vlan', 'sim/channel'], function (modelConfig, topology, linkState, vlan, channel) {
   'use strict';
 
   // Config-only view, used until a caller can supply the lab: no cable means never up.
@@ -57,6 +57,7 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
     var out = {};
     Object.keys(lab.devices).forEach(function (id) { out[id] = {}; });
 
+    var anyUp = {};
     var resolved = {};
     lab.links.forEach(function (l) {
       var a = lab.devices[l.a.device];
@@ -81,8 +82,15 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
           hit ? { device: hit.peer.device, port: hit.peer.port } : null,
           up ? hit.r[hit.side] : null, up && hit.r.mismatch);
       });
-      modelConfig.listInterfaceNames(device.profile).forEach(function (name) {
-        if (modelConfig.typeDefForName(name, device.profile).virtual) out[id][name] = virtualState(device, name, anyPortUp);
+      anyUp[id] = anyPortUp;
+    });
+    var channels = channel.compute(lab, out);
+    Object.keys(lab.devices).forEach(function (id) {
+      var device = lab.devices[id];
+      modelConfig.interfaceNames(device.profile, device.running).forEach(function (name) {
+        var def = modelConfig.typeDefForName(name, device.profile);
+        if (def.kind === 'pchan') out[id][name] = channelState(device.running.interfaces[name], channels[id].groups[modelConfig.groupOf(name)]);
+        else if (def.virtual) out[id][name] = virtualState(device, name, anyUp[id]);
       });
     });
     Object.keys(lab.devices).forEach(function (id) {
@@ -92,6 +100,18 @@ CT.define('sim/derive', ['model/config', 'model/topology', 'sim/link-state', 'mo
       });
     });
     return out;
+  }
+
+  // A Port-channel is up while at least one member is bundled; its speed is the members' sum.
+  function channelState(cfg, group) {
+    var admin = cfg.shutdown ? 'down' : 'up';
+    var up = admin === 'up' && !!group && group.up;
+    return {
+      admin: admin, link: up ? 'up' : 'down', protocol: up ? 'up' : 'down',
+      status: admin === 'down' ? 'administratively down' : (up ? 'up' : 'down'),
+      portStatus: admin === 'down' ? 'disabled' : (up ? 'connected' : 'notconnect'),
+      peer: null, oper: up ? { speed: group.speed, duplex: 'full', speedAuto: true, duplexAuto: true } : null, mismatch: false
+    };
   }
 
   function subState(cfg, parent) {

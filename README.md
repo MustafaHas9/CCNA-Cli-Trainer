@@ -14,6 +14,8 @@ Version 1.0.0. What works today:
 - Router on a stick: subinterfaces with `encapsulation dot1q`.
 - Spanning tree: per-VLAN root election and port blocking, priority, root primary/secondary, port cost and priority,
   PortFast, and `show spanning-tree`. It converges instantly; the listening and learning states are not simulated.
+- EtherChannel: channel-group with LACP, PAgP or on, Port-channel interfaces that push their settings to the
+  members, show etherchannel summary, and a bundle that counts as one spanning tree port.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
@@ -22,12 +24,12 @@ Version 1.0.0. What works today:
 - The lab behaves like a network: link up/down with speed and duplex negotiation (and mismatch errors), console
   messages on both devices, CDP, ping and ARP, and the switch's MAC address table.
 - A topology picture with live link lights and one terminal per device.
-- **Challenges:** configuration, troubleshooting and command-recall tasks for course Days 4, 6, 8, 9, 11 and 16 to 22,
+- **Challenges:** configuration, troubleshooting and command-recall tasks for course Days 4, 6, 8, 9, 11 and 16 to 23,
   each with hints, automatic checking, a solution and an explanation. A spaced-repetition review queue and a Progress tab track
   what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: VTP, BPDU guard and the other spanning tree guards, EtherChannel, dynamic routing, layer 3 switching, ACLs, NAT, DHCP and the later
+Not built yet: VTP, BPDU guard and the other spanning tree guards, layer 3 EtherChannel and show etherchannel detail, dynamic routing, layer 3 switching, ACLs, NAT, DHCP and the later
 course days.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or

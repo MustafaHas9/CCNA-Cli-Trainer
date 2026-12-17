@@ -6,7 +6,8 @@ CT.define('commands/show/vlan', ['model/vlan', 'util/text', 'model/config', 'mod
   var RESERVED_NAMES = { 1002: 'fddi-default', 1003: 'token-ring-default', 1004: 'fddinet-default', 1005: 'trnet-default' };
 
   function ports(ctx) {
-    return modelConfig.listInterfaceNames(ctx.profile).filter(function (n) { return ctx.config.interfaces[n].switchport; });
+    var bundled = ctx.lab.etherchannel().portToGroup;
+    return modelConfig.interfaceNames(ctx.profile, ctx.config).filter(function (n) { return ctx.config.interfaces[n].switchport && !bundled[n]; });
   }
 
   function brief(ctx) {

@@ -39,6 +39,13 @@ CT.define('commands/show/interfaces-status', ['util/text', 'model/config', 'mode
           ifc.switchport && ctx.lab.portMode(name) === 'trunk' ? 'trunk' : String(ifc.switchport ? ifc.switchport.accessVlan : 1),
           ds.duplex, ds.speed, typeDef.speeds.join('/') + 'BaseTX'));
       });
+      modelConfig.interfaceNames(ctx.profile, ctx.config).filter(modelConfig.isPortChannel).forEach(function (name) {
+        var derived = ctx.lab.iface(name);
+        var up = derived.protocol === 'up';
+        lines.push(row(ifname.short(name, ctx.profile), (ctx.config.interfaces[name].description || '').slice(0, 18), derived.portStatus,
+          up && ctx.lab.portMode(name) === 'trunk' ? 'trunk' : String(ctx.config.interfaces[name].switchport.accessVlan),
+          up ? 'a-full' : 'auto', up ? 'a-' + derived.oper.speed : 'auto', ''));
+      });
       ctx.out.lines(lines);
     }
   };
