@@ -1,5 +1,5 @@
 // src/commands/exec/ping.js — "ping <target>": five ICMP echos answered (or not) by the lab's state (IOS-BEHAVIOR §14.11). [P2-08]
-CT.define('commands/exec/ping', ['util/hash', 'util/ip'], function (hash, ip) {
+CT.define('commands/exec/ping', ['util/hash', 'util/ip', 'util/ipv6'], function (hash, ip, v6) {
   'use strict';
 
   var COUNT = 5;
@@ -20,7 +20,38 @@ CT.define('commands/exec/ping', ['util/hash', 'util/ip'], function (hash, ip) {
     return ok ? line + ', round-trip min/avg/max = 0/0/1 ms' : line;
   }
 
+  // IPv6 echoes: the same five probes, answered through neighbour discovery and the IPv6 routing table.
+  function* ping6(ctx, target) {
+    var count = ctx.args.count || COUNT;
+    var realistic = !!ctx.session.settings.realisticDelays;
+    var plan = ctx.lab.planPing6(target);
+    ctx.out.lines(['', 'Type escape sequence to abort.', 'Sending ' + count + ', 100-byte ICMP Echos to ' + target + ', timeout is 2 seconds:']);
+    var sent = 0;
+    var ok = 0;
+    try {
+      for (var i = 0; i < count; i++) {
+        var answered = plan.reachable && !(i === 0 && plan.ndNeeded);
+        yield ctx.sleep(waitMs(answered, realistic, target, i));
+        ctx.out.write(answered ? '!' : (plan.unreachable && i % 2 === 0 ? 'U' : '.'));
+        sent++;
+        if (answered) ok++;
+        if (i === 0) ctx.lab.commitPing6(plan);
+      }
+    } catch (e) {
+      if (e.name !== 'Interrupt') throw e;
+    }
+    ctx.out.print('');
+    ctx.out.lines([summary(ok, sent), '']);
+  }
+
   return [
+    {
+      id: 'exec.ping.ipv6',
+      modes: MODES,
+      syntax: 'ping ipv6 <ipv6:target6>',
+      help: { ping: 'Send echo messages', ipv6: 'IPv6 echo', '<ipv6:target6>': 'Ping destination address' },
+      run: function* (ctx) { yield* ping6(ctx, ctx.args.target6); }
+    },
     {
       id: 'exec.ping',
       modes: MODES,
@@ -32,6 +63,8 @@ CT.define('commands/exec/ping', ['util/hash', 'util/ip'], function (hash, ip) {
       run: function* (ctx) {
         var target = ctx.args.target;
         var realistic = !!ctx.session.settings.realisticDelays;
+
+        if (v6.parse(target) !== null) { yield* ping6(ctx, v6.format(v6.parse(target))); return; }
 
         if (ip.parse(target) === null) {
           var lookup = ctx.config.ip.domainLookup;

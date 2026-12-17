@@ -1,5 +1,5 @@
 // src/sim/l2-domain.js — which layer-3 endpoints can reach each other over up/up cables, per VLAN (ARCH §9.5). [P2-08]
-CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'], function (modelConfig, ip, vlan, stp) {
+CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp', 'sim/ipv6-addr'], function (modelConfig, ip, vlan, stp, addr6) {
   'use strict';
 
   // The device's layer-3 interfaces that are up/up and have an address: router ports and subinterfaces, the
@@ -20,6 +20,23 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'],
     return out;
   }
 
+  // The IPv6 counterpart: interfaces that are up/up and hold at least a link-local address. ddrs is sim/ipv6-addr's list.
+  function l3Ifaces6(lab, derived, deviceId) {
+    var device = lab.devices[deviceId];
+    var out = [];
+    modelConfig.interfaceNames(device.profile, device.running).forEach(function (name) {
+      var def = modelConfig.typeDefForName(name, device.profile);
+      var st = derived[deviceId][name];
+      var cfg = device.running.interfaces[name];
+      if (def.kind === 'l2' || !cfg.ipv6 || !st || st.status !== 'up' || st.protocol !== 'up') return;
+      var dot1q = cfg.encapsulation;
+      if (modelConfig.isSubinterface(name) && !dot1q) return;
+      var addrs = addr6.staticAddrs(device, name);
+      if (addrs.length) out.push({ device: deviceId, iface: name, ip: null, mask: null, addrs: addrs, tag: dot1q && !dot1q.native ? dot1q.vlan : null });
+    });
+    return out;
+  }
+
   function isSwitch(lab, deviceId) { return lab.devices[deviceId].profile.kind === 'switch'; }
 
   function l2PortsUp(lab, derived, deviceId) {
@@ -33,7 +50,8 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'],
   // Every layer-3 endpoint reachable from `start` ({ device, iface }) at layer 2, in discovery order, excluding
   // `start`. Each carries `path`, the switches the frame crossed: [{ device, inPort, outPort, vlan }].
   // Routers send and accept untagged frames only; a switch's management interface is in VLAN 1.
-  function endpointsFrom(lab, derived, start) {
+  function endpointsFrom(lab, derived, start, family) {
+    var layer3 = family === 6 ? l3Ifaces6 : l3Ifaces;
     var found = [];
     var seen = {};
     var stpBlocked = stp.blocker(lab, derived);
@@ -43,7 +61,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'],
 
     function add(e, path) {
       if (e.device === start.device && e.iface === start.iface) return;
-      found.push({ device: e.device, iface: e.iface, ip: e.ip, mask: e.mask, path: path });
+      found.push({ device: e.device, iface: e.iface, ip: e.ip, mask: e.mask, addrs: e.addrs, path: path });
     }
 
     function visitSwitch(id, vlanId, inPort, path) {
@@ -61,7 +79,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'],
         if (id !== null && !blocked(peer.device, peer.port, id)) visitSwitch(peer.device, id, peer.port, path);
         return;
       }
-      l3Ifaces(lab, derived, peer.device).forEach(function (e) {
+      layer3(lab, derived, peer.device).forEach(function (e) {
         if (modelConfig.parentOf(e.iface) === peer.port && e.tag === tag) add(e, path);
       });
     }
@@ -70,14 +88,14 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'],
     if (!startState || startState.status !== 'up' || startState.protocol !== 'up') return [];
     if (isSwitch(lab, start.device)) visitSwitch(start.device, 1, null, []);
     else if (startState.peer) {
-      var own = l3Ifaces(lab, derived, start.device).filter(function (e) { return e.iface === start.iface; })[0];
+      var own = layer3(lab, derived, start.device).filter(function (e) { return e.iface === start.iface; })[0];
       receive(startState.peer, own ? own.tag : null, []);
     }
 
     while (queue.length) {
       var at = queue.shift();
       var sw = lab.devices[at.device];
-      if (at.vlan === 1) {
+      if (at.vlan === 1 && family !== 6) {
         l3Ifaces(lab, derived, at.device).forEach(function (e) {
           add(e, at.path.concat([{ device: at.device, inPort: at.inPort, outPort: null, vlan: at.vlan }]));
         });
@@ -96,5 +114,5 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'],
 
   function sameSubnet(a, b, mask) { return ip.network(a, mask) === ip.network(b, mask); }
 
-  return { l3Ifaces: l3Ifaces, endpointsFrom: endpointsFrom, sameSubnet: sameSubnet };
+  return { l3Ifaces: l3Ifaces, l3Ifaces6: l3Ifaces6, endpointsFrom: endpointsFrom, sameSubnet: sameSubnet };
 });

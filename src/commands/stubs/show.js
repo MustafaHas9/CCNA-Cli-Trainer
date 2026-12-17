@@ -36,7 +36,6 @@ CT.define('commands/stubs/show', [], function () {
     ['hosts', 'IP domain-name, lookup style, nameservers, and host table'],
     ['interfaces', 'Interface status and configuration'],
     ['ip', 'IP information'],
-    ['ipv6', 'IPv6 information'],
     ['license', 'Show license information'],
     ['line', 'TTY line information'],
     ['lldp', 'LLDP information'],

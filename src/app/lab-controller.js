@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, ipv6Sim, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig, v6) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -210,6 +210,12 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         secureAddresses: function (port) { return portSec.secureAddresses(device, port, now()); },
         portSecState: function (port) { return (device.runtime.portSec || {})[port] || null; },
         errdisabled: function () { return device.runtime.errdisabled || {}; },
+        // IPv6: ping planning, the routing table, addresses and the neighbour cache.
+        planPing6: function (target) { return ipv6Sim.plan(lab, derive.deriveLab(lab), id, v6.parse(target), { now: now() }); },
+        commitPing6: function (plan) { ipv6Sim.commit(lab, derive.deriveLab(lab), plan, now()); },
+        ipv6Table: function () { return ipv6Sim.table(lab, derive.deriveLab(lab), id); },
+        ipv6Addresses: function (name) { return ipv6Sim.addressesOf(lab, derive.deriveLab(lab), id, name); },
+        ipv6Neighbors: function () { return ipv6Sim.neighbors(device, now()); },
         // HSRP: the state of every group on this router ([{ iface, group, state, ... }]), plus the tracked objects.
         hsrpGroups: function () {
           var table = device.runtime.hsrp || {};

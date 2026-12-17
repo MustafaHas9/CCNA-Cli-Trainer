@@ -43,7 +43,6 @@ CT.define('commands/stubs/global', [], function () {
     ['flow', 'Global Flow configuration subcommands'],
     ['hostname', "Set system's network name"],
     ['ip', 'Global IP configuration subcommands'],
-    ['ipv6', 'Global IPv6 configuration commands'],
     ['key', 'Key management'],
     ['license', 'Configure license features'],
     ['line', 'Configure a terminal line'],
