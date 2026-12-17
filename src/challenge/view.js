@@ -1,7 +1,7 @@
 // src/challenge/view.js — the read-only window validators use to look at a running challenge lab (ARCH §8.3). [P3-02]
 CT.define('challenge/view', [
-  'engine/matcher', 'engine/tokenizer', 'engine/running-config', 'sim/derive', 'sim/ping', 'model/ifname'
-], function (matcher, tokenizer, runningConfig, derive, ping, ifname) {
+  'engine/matcher', 'engine/tokenizer', 'engine/running-config', 'sim/derive', 'sim/ping', 'sim/stp', 'model/ifname'
+], function (matcher, tokenizer, runningConfig, derive, ping, stp, ifname) {
   'use strict';
 
   // opts: { lab, deviceId(role), registry, facade(role) (the controller's ctx.lab for that device), modeOf(role) }
@@ -48,6 +48,8 @@ CT.define('challenge/view', [
       resolveCommand: resolveCommand,
       // Pure plan, no ARP or log side effects.
       ping: function (role, ip) { return ping.plan(lab, derive.deriveLab(lab), opts.deviceId(role), ip); },
+      // One switch's view of a VLAN's spanning tree, or null.
+      stp: function (role, vlanId) { return stp.instance(lab, derive.deriveLab(lab), vlanId)[opts.deviceId(role)] || null; },
       cdpNeighbors: function (role) { return opts.facade(role).cdpNeighbors(); },
       modeOf: function (role) { return opts.modeOf(role); }
     };

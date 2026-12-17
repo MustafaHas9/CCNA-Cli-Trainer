@@ -1,7 +1,7 @@
 // src/app/main.js — composition root: single-router sandbox with saved state (ARCHITECTURE §4.1, §7). [P1-01, P1-14, P1-15]
 CT.define('app/main', [
   'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
-  'model/lab', 'content/presets/campus', 'devices/cisco-2911', 'devices/cisco-2960',
+  'model/lab', 'content/presets/campus-redundant', 'devices/cisco-2911', 'devices/cisco-2960',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
   'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog',
   'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view'

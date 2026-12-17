@@ -12,7 +12,9 @@ Version 1.0.0. What works today:
 - VLANs: the VLAN database, access ports, 802.1Q trunks (native and allowed VLANs), DTP, `show vlan brief`,
   `show interfaces trunk` and `show interfaces switchport`.
 - Router on a stick: subinterfaces with `encapsulation dot1q`.
-- The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line.
+- Spanning tree: per-VLAN root election and port blocking, priority, root primary/secondary, port cost and priority,
+  PortFast, and `show spanning-tree`. It converges instantly; the listening and learning states are not simulated.
+- The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
   `copy`/`write`/`erase`/`reload`, interfaces and `interface range`, SVIs and `ip default-gateway`, passwords and
@@ -20,12 +22,12 @@ Version 1.0.0. What works today:
 - The lab behaves like a network: link up/down with speed and duplex negotiation (and mismatch errors), console
   messages on both devices, CDP, ping and ARP, and the switch's MAC address table.
 - A topology picture with live link lights and one terminal per device.
-- **Challenges:** configuration, troubleshooting and command-recall tasks for course Days 4, 6, 8, 9, 11 and 16 to 19,
+- **Challenges:** configuration, troubleshooting and command-recall tasks for course Days 4, 6, 8, 9, 11 and 16 to 22,
   each with hints, automatic checking, a solution and an explanation. A spaced-repetition review queue and a Progress tab track
   what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: VTP, spanning tree, EtherChannel, dynamic routing, layer 3 switching, ACLs, NAT, DHCP and the later
+Not built yet: VTP, BPDU guard and the other spanning tree guards, EtherChannel, dynamic routing, layer 3 switching, ACLs, NAT, DHCP and the later
 course days.
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or

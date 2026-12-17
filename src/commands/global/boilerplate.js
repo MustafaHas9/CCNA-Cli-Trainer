@@ -33,7 +33,7 @@ CT.define('commands/global/boilerplate', [], function () {
       'license udi pid <word:pid> sn <word:sn>',
       { license: 'Configure license features', udi: 'Unique Device Identifier', pid: 'Product ID', '<word:pid>': 'Product ID value', sn: 'Serial Number', '<word:sn>': 'Serial number value' }
     ),
-    hidden('global.boilerplate.spanning-tree-mode', 'spanning-tree mode pvst', { 'spanning-tree': 'Spanning Tree Subsystem', mode: 'Spanning tree operating mode', pvst: 'Per-Vlan spanning tree mode' }),
+    hidden('global.boilerplate.spanning-tree-extend', 'spanning-tree extend system-id', { 'spanning-tree': 'Spanning Tree Subsystem', extend: 'Spanning Tree 802.1t extensions', 'system-id': 'Extend system-id into priority portion of the bridge id' }),
     hidden('global.boilerplate.ip-classless', 'ip classless', { ip: 'Global IP configuration subcommands', classless: 'Enable classless routing behavior' }),
     hidden(
       'global.boilerplate.ip-flow-export-version',

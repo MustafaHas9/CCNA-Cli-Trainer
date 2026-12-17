@@ -1,4 +1,4 @@
-// src/content/presets/campus.js — the sandbox lab: SW2 — SW1 — R1 — R2. [P4-05]
+// src/content/presets/campus.js — the campus lab: SW2 — SW1 — R1 — R2. [P4-05]
 CT.define('content/presets/campus', [], function () {
   'use strict';
 

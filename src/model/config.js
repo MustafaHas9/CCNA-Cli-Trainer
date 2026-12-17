@@ -96,7 +96,10 @@ CT.define('model/config', [], function () {
       interfaces: {},
       lines: {}
     };
-    if (profile.kind === 'switch') tree.ip.defaultGateway = null;
+    if (profile.kind === 'switch') {
+      tree.ip.defaultGateway = null;
+      tree.stp = { mode: 'pvst', priority: {} }; // priority: VLAN id -> configured bridge priority
+    }
     if (profile.kind === 'router') tree.ip.routes = [];
 
     listInterfaceNames(profile).forEach(function (name) {
@@ -104,6 +107,7 @@ CT.define('model/config', [], function () {
       tree.interfaces[name] = defaultInterfaceConfig(def);
       // mode null is the 2960 default, dynamic auto; allowed null means every VLAN.
       if (def && def.kind === 'l2') tree.interfaces[name].switchport = { mode: null, accessVlan: 1, nativeVlan: 1, allowed: null };
+      if (def && def.kind === 'l2') tree.interfaces[name].stp = { cost: null, priority: 128, portfast: false };
     });
 
     (profile.lineBlocks || []).forEach(function (lineKey) {

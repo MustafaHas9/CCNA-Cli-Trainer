@@ -4,6 +4,7 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons'], function (do
 
   var PAD = { left: 110, right: 110, top: 60, bottom: 75 }; // room for port labels above and the hostname below
   var LABEL_PULL = 56; // how far from a device centre a port label sits along its cable
+  var PARALLEL_GAP = 28;
 
   // snapshot: { devices: [{ id, label, kind, x, y }],
   //             links: [{ id, a: { device, port, light }, b: { ... } }] }   light: 'up' | 'down' | 'admin'
@@ -18,10 +19,20 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons'], function (do
       return found;
     }
 
+    function pair(link) { return [link.a.device, link.b.device].sort().join('|'); }
+
     function drawLink(snapshot, link) {
       var a = pointOf(snapshot, link.a.device);
       var b = pointOf(snapshot, link.b.device);
       var g = icons.el('g', { class: 'ct-link-group', 'data-id': link.id });
+      // Cables between the same two devices are spread apart so both stay visible.
+      var twins = snapshot.links.filter(function (other) {
+        return pair(other) === pair(link);
+      });
+      var shift = (twins.indexOf(link) - (twins.length - 1) / 2) * PARALLEL_GAP;
+      var across = a.x === b.x ? { x: shift, y: 0 } : { x: 0, y: shift };
+      a = { x: a.x + across.x, y: a.y + across.y };
+      b = { x: b.x + across.x, y: b.y + across.y };
       g.appendChild(icons.el('line', { class: 'ct-link', x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
       [[link.a, a, b], [link.b, b, a]].forEach(function (end) {
         var from = end[1];

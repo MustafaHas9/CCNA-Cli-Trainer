@@ -30,13 +30,13 @@ CT.define('tests/browser/canvas-smoke.test', ['app/main', 'store/storage'], func
     suite: 'canvas-smoke',
     env: 'browser',
     cases: [
-      { name: 'the picture shows 4 devices and 3 cables with port labels and a light at each end', run: function (t) {
+      { name: 'the picture shows 4 devices and 4 cables with port labels and a light at each end', run: function (t) {
         withApp(function (root) {
           t.equal(root.querySelectorAll('.ct-device').length, 4);
-          t.equal(root.querySelectorAll('line.ct-link').length, 3);
+          t.equal(root.querySelectorAll('line.ct-link').length, 4);
           var labels = Array.prototype.slice.call(root.querySelectorAll('.ct-port-label')).map(function (n) { return n.textContent; });
-          t.deepEqual(labels.sort(), ['Fa0/1', 'Gi0/0', 'Gi0/0', 'Gi0/1', 'Gi0/1', 'Gi0/1']);
-          t.equal(root.querySelectorAll('.ct-light').length, 6);
+          t.deepEqual(labels.sort(), ['Fa0/1', 'Gi0/0', 'Gi0/0', 'Gi0/1', 'Gi0/1', 'Gi0/1', 'Gi0/2', 'Gi0/2']);
+          t.equal(root.querySelectorAll('.ct-light').length, 8);
         });
       } },
 
@@ -51,7 +51,7 @@ CT.define('tests/browser/canvas-smoke.test', ['app/main', 'store/storage'], func
           line(sink, 'configure terminal');
           line(sink, 'interface g0/0');
           line(sink, 'no shutdown');
-          t.deepEqual(lights(root).map(function (c) { return c.replace('ct-light ', ''); }), ['ct-light-up', 'ct-light-up', 'ct-light-admin', 'ct-light-admin', 'ct-light-up', 'ct-light-up']); // the other cables are untouched
+          t.deepEqual(lights(root).map(function (c) { return c.replace('ct-light ', ''); }), ['ct-light-up', 'ct-light-up', 'ct-light-admin', 'ct-light-admin', 'ct-light-up', 'ct-light-up', 'ct-light-up', 'ct-light-up']); // the other cables are untouched
         });
       } },
 

@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/routing', 'sim/mac-table', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, routing, macTable, vlan, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/routing', 'sim/mac-table', 'sim/stp', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, routing, macTable, stp, vlan, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -117,6 +117,9 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         macTable: function () { return macTable.entries(device, now()); },
         // Operational trunking of a switch port: 'trunk' or 'access'.
         portMode: function (name) { return vlan.operMode(lab, device, name, derive.deriveLab(lab)[id][name].peer); },
+        // This switch's view of one VLAN's spanning tree (null when it runs none), and the VLANs that have one.
+        stpInstance: function (v) { return stp.instance(lab, derive.deriveLab(lab), v)[id] || null; },
+        stpVlans: function () { return stp.vlansOf(lab, derive.deriveLab(lab), id); },
         clearMac: function (filter) { macTable.clear(device, filter); },
         // CDP neighbours visible from this device (sim/cdp.js).
         cdpNeighbors: function () { return cdp.neighbors(lab, derive.deriveLab(lab), id, now(), protocolUpAt); },

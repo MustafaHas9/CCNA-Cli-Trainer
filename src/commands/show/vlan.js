@@ -55,7 +55,13 @@ CT.define('commands/show/vlan', ['model/vlan', 'util/text', 'model/config', 'mod
     ctx.out.print('');
     section('Vlans allowed and active in management domain', active);
     ctx.out.print('');
-    section('Vlans in spanning tree forwarding state and not pruned', active);
+    section('Vlans in spanning tree forwarding state and not pruned', function (name) {
+      return vlan.formatList(vlan.ids(ctx.device).filter(function (id) {
+        if (!vlan.allows(sp(name), id)) return false;
+        var tree = ctx.lab.stpInstance(id);
+        return !tree || !tree.ports.some(function (p) { return p.name === name && p.role === 'Altn'; });
+      }));
+    });
     ctx.out.print('');
   }
 

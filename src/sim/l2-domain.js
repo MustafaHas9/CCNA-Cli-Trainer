@@ -1,5 +1,5 @@
 // src/sim/l2-domain.js — which layer-3 endpoints can reach each other over up/up cables, per VLAN (ARCH §9.5). [P2-08]
-CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan'], function (modelConfig, ip, vlan) {
+CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan', 'sim/stp'], function (modelConfig, ip, vlan, stp) {
   'use strict';
 
   // The device's layer-3 interfaces that are up/up and have an address: router ports and subinterfaces, the
@@ -36,6 +36,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan'], function (
   function endpointsFrom(lab, derived, start) {
     var found = [];
     var seen = {};
+    var blocked = stp.blocker(lab, derived);
     var queue = [];
 
     function add(e, path) {
@@ -55,7 +56,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan'], function (
         var device = lab.devices[peer.device];
         var from = derived[peer.device][peer.port].peer;
         var id = vlan.ingress(lab, device, peer.port, from, tag);
-        if (id !== null) visitSwitch(peer.device, id, peer.port, path);
+        if (id !== null && !blocked(peer.device, peer.port, id)) visitSwitch(peer.device, id, peer.port, path);
         return;
       }
       l3Ifaces(lab, derived, peer.device).forEach(function (e) {
@@ -84,7 +85,7 @@ CT.define('sim/l2-domain', ['model/config', 'util/ip', 'model/vlan'], function (
         var peer = derived[at.device][port].peer;
         if (!peer) return;
         var tag = vlan.egress(lab, sw, port, peer, at.vlan);
-        if (tag === undefined) return;
+        if (tag === undefined || blocked(at.device, port, at.vlan)) return;
         receive(peer, tag, at.path.concat([{ device: at.device, inPort: at.inPort, outPort: port, vlan: at.vlan }]));
       });
     }

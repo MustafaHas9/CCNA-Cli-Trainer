@@ -1,0 +1,125 @@
+// src/sim/stp.js — per-VLAN spanning tree: root election, port roles and what is blocked. Converges instantly. [P4-06]
+CT.define('sim/stp', ['model/config', 'model/vlan'], function (modelConfig, vlan) {
+  'use strict';
+
+  var DEFAULT_PRIORITY = 32768;
+
+  function defaultCost(speed) { return speed >= 1000 ? 4 : (speed >= 100 ? 19 : 100); }
+
+  function isSwitch(device) { return device.profile.kind === 'switch'; }
+
+  function switchPorts(device) {
+    return modelConfig.listInterfaceNames(device.profile).filter(function (n) { return !!device.running.interfaces[n].switchport; });
+  }
+
+  // Does this up port take part in the VLAN's tree?
+  function carries(lab, derived, id, port, v) {
+    var device = lab.devices[id];
+    var st = derived[id][port];
+    return st.protocol === 'up' && vlan.exists(device, v) && vlan.egress(lab, device, port, st.peer, v) !== undefined;
+  }
+
+  // Lexicographic "a is better than b" over [root priority, root mac, cost, sender priority, sender mac, sender port, port].
+  function better(a, b) {
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] < b[i]) return true;
+      if (a[i] > b[i]) return false;
+    }
+    return false;
+  }
+
+  function instance(lab, derived, v) {
+    var bridges = {};
+    Object.keys(lab.devices).forEach(function (id) {
+      var device = lab.devices[id];
+      if (!isSwitch(device) || device.runtime.state === 'booting') return;
+      var names = switchPorts(device);
+      var ports = names.filter(function (p) { return carries(lab, derived, id, p, v); }).map(function (p) {
+        var cfg = device.running.interfaces[p].stp;
+        var oper = derived[id][p].oper;
+        return {
+          name: p, number: names.indexOf(p) + 1, priority: cfg.priority,
+          cost: cfg.cost === null ? defaultCost(oper.speed) : cfg.cost,
+          edge: cfg.portfast, half: oper.duplex === 'half', role: 'Desg'
+        };
+      });
+      if (!ports.length) return;
+      var configured = device.running.stp.priority[v];
+      bridges[id] = {
+        id: id, priority: (configured === undefined ? DEFAULT_PRIORITY : configured) + v,
+        configured: configured === undefined ? DEFAULT_PRIORITY : configured,
+        mac: device.profile.baseMac, ports: ports, rootPort: null
+      };
+    });
+
+    function portOf(id, name) {
+      var b = bridges[id];
+      return b ? b.ports.filter(function (p) { return p.name === name; })[0] : undefined;
+    }
+    // The switch at the far end, when both ends are in this VLAN's tree.
+    function far(id, port) {
+      var peer = derived[id][port.name].peer;
+      if (!peer || peer.device === id) return null;
+      var other = portOf(peer.device, peer.port);
+      return other ? { bridge: bridges[peer.device], port: other } : null;
+    }
+
+    var ids = Object.keys(bridges);
+    ids.forEach(function (id) {
+      var b = bridges[id];
+      b.root = { priority: b.priority, mac: b.mac };
+      b.cost = 0;
+    });
+    ids.forEach(function () {
+      ids.forEach(function (id) {
+        var b = bridges[id];
+        var best = [b.priority, b.mac, 0, b.priority, b.mac, 0, 0];
+        var via = null;
+        var root = { priority: b.priority, mac: b.mac };
+        b.ports.forEach(function (p) {
+          var n = far(id, p);
+          if (!n) return;
+          var offer = [n.bridge.root.priority, n.bridge.root.mac, n.bridge.cost + p.cost, n.bridge.priority, n.bridge.mac,
+            n.port.priority * 1000 + n.port.number, p.priority * 1000 + p.number];
+          if (better(offer, best)) { best = offer; via = p.name; root = n.bridge.root; }
+        });
+        b.root = root;
+        b.cost = best[2];
+        b.rootPort = via;
+      });
+    });
+
+    ids.forEach(function (id) {
+      var b = bridges[id];
+      b.isRoot = b.root.mac === b.mac;
+      b.ports.forEach(function (p) {
+        if (p.name === b.rootPort) { p.role = 'Root'; return; }
+        var n = far(id, p);
+        if (!n) return;
+        var mine = [b.root.priority, b.root.mac, b.cost, b.priority, b.mac, p.priority * 1000 + p.number];
+        var theirs = [n.bridge.root.priority, n.bridge.root.mac, n.bridge.cost, n.bridge.priority, n.bridge.mac, n.port.priority * 1000 + n.port.number];
+        if (better(theirs, mine)) p.role = 'Altn';
+      });
+    });
+    return bridges;
+  }
+
+  // The VLANs a switch runs a tree for.
+  function vlansOf(lab, derived, id) {
+    var device = lab.devices[id];
+    return vlan.ids(device).filter(function (v) {
+      return switchPorts(device).some(function (p) { return carries(lab, derived, id, p, v); });
+    });
+  }
+
+  // blocked(deviceId, port, vlan) -> true when spanning tree discards that VLAN on that port.
+  function blocker(lab, derived) {
+    var cache = {};
+    return function (id, port, v) {
+      var tree = cache[v] || (cache[v] = instance(lab, derived, v));
+      return !!tree[id] && tree[id].ports.some(function (p) { return p.name === port && p.role === 'Altn'; });
+    };
+  }
+
+  return { instance: instance, vlansOf: vlansOf, blocker: blocker };
+});

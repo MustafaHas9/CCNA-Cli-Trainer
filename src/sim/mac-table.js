@@ -1,5 +1,5 @@
 // src/sim/mac-table.js — a switch's dynamic MAC address table: what it learns, when it ages out (ARCH §9.6). [P2-09]
-CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config'], function (arp, cdp, vlan, modelConfig) {
+CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config', 'sim/stp'], function (arp, cdp, vlan, modelConfig, stp) {
   'use strict';
 
   var AGE_MS = 300000;
@@ -36,6 +36,7 @@ CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config'],
 
   // CDP frames from a peer that has CDP on (globally and on its port) teach the switch the peer port's MAC.
   function learnFromCdp(lab, derived, nowMs) {
+    var blocked = stp.blocker(lab, derived);
     Object.keys(lab.devices).forEach(function (id) {
       var device = lab.devices[id];
       if (device.profile.kind !== 'switch') return;
@@ -45,7 +46,7 @@ CT.define('sim/mac-table', ['sim/arp', 'sim/cdp', 'model/vlan', 'model/config'],
         var peer = lab.devices[st.peer.device];
         if (!cdp.portSpeaks(peer, st.peer.port)) return;
         var vlanId = vlan.ingress(lab, device, port, st.peer, null);
-        if (vlanId !== null) learn(device, arp.ifaceMac(peer, st.peer.port).toLowerCase(), port, nowMs, vlanId);
+        if (vlanId !== null && !blocked(id, port, vlanId)) learn(device, arp.ifaceMac(peer, st.peer.port).toLowerCase(), port, nowMs, vlanId);
       });
     });
   }
