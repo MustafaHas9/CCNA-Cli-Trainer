@@ -85,6 +85,7 @@ CT.define('model/config', [], function () {
     cfg.encapsulation = null; // { vlan, native }
     cfg.ospf = defaultOspf();
     cfg.accessGroup = defaultAccessGroup();
+    cfg.nat = null;
     return cfg;
   }
 
@@ -123,7 +124,7 @@ CT.define('model/config', [], function () {
       cdp: true
     };
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
-    if (typeDef && typeDef.kind === 'routed') cfg.accessGroup = defaultAccessGroup();
+    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; } // nat: 'inside' | 'outside'
     return cfg;
   }
 
@@ -158,6 +159,8 @@ CT.define('model/config', [], function () {
       tree.ospf = null;
       // Access lists: [{ name, type: 'standard'|'extended', entries: [...] }] (model/acl.js).
       tree.acls = [];
+      // NAT: pools [{ name, start, end, mask }], static [{ local, global }], rules [{ acl, pool | interface, overload }].
+      tree.nat = { pools: [], static: [], rules: [] };
     }
 
     listInterfaceNames(profile).forEach(function (name) {

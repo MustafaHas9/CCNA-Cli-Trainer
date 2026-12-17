@@ -79,6 +79,7 @@ CT.define('devices/cisco-2911', [], function () {
       '!', '!', '!', '!', '!', '!',
       '{{interfaces}}',
       '{{ospf}}',
+      '{{nat}}',
       'ip classless',
       '{{ip-routes}}',
       '!',

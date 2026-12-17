@@ -64,7 +64,7 @@ CT.define('commands/exec/ping', ['util/hash', 'util/ip'], function (hash, ip) {
             if (!(i === 0 && plan.arpNeeded)) ctx.lab.recordAclHits(plan);
             sent++;
             if (answered) ok++;
-            if (i === 0) ctx.lab.commitPing(plan);
+            if (i === 0) ctx.lab.commitPing(plan, count);
           }
         } catch (e) {
           if (e.name !== 'Interrupt') throw e;

@@ -1,5 +1,5 @@
 // src/sim/ping.js — decides whether a ping gets an answer, and what ARP/duplicate-address side effects it has (ARCH §9.5). [P2-08]
-CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], function (l2, arp, routing, acl) {
+CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'model/acl'], function (l2, arp, routing, natSim, acl) {
   'use strict';
 
   var MAX_HOPS = 30;
@@ -41,6 +41,11 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], 
   function answererFor(lab, derived, domain, address) {
     var i;
     for (i = 0; i < domain.length; i++) if (domain[i].ip === address) return domain[i];
+    // A NAT router answers for the inside-global addresses it can hand out.
+    for (i = 0; i < domain.length; i++) {
+      var running = lab.devices[domain[i].device].running;
+      if (isRouter(lab, domain[i].device) && natSim.role(running, domain[i].iface) === 'outside' && natSim.ownedGlobals(running).indexOf(address) !== -1) return domain[i];
+    }
     for (i = 0; i < domain.length; i++) {
       var e = domain[i];
       if (!isRouter(lab, e.device)) continue;
@@ -70,16 +75,25 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], 
   // Follow a packet (`template`: proto, src, ports...) from `deviceId` to the device that owns `target`.
   // -> { ok, hops: [{ from, to, arpTarget, needsArp }], dupAddr, noRouteAt (a transit router without a route),
   //      denied (an access list dropped it: { device, iface, dir, name }), hits: [{ device, name, seq }] }
-  function walk(lab, derived, deviceId, target, template) {
-    var result = { ok: false, hops: [], dupAddr: [], noRouteAt: null, firstTarget: null, denied: null, hits: [] };
+  // 
+// 'nat' ({ now, pending }) switches inside source NAT on; the packet is rewritten as it crosses a NAT router.
+  function walk(lab, derived, deviceId, target, template, nat) {
+    var result = { ok: false, hops: [], dupAddr: [], noRouteAt: null, firstTarget: null, denied: null, hits: [], pkt: null };
     var pkt = Object.assign({ dst: target }, template || {});
+    result.pkt = pkt;
     var current = deviceId;
+    var ingress = null; // the interface the packet came in on (null where it was originated)
     for (var n = 0; n < MAX_HOPS; n++) {
       var egress = egressFor(lab, derived, current, target);
       if (!egress) { if (current !== deviceId) result.noRouteAt = current; return result; }
       var from = endpoint(lab, egress.iface);
       if (!result.firstTarget) result.firstTarget = egress.arpTarget;
       if (!pkt.src) pkt.src = from.ip;
+      if (nat && ingress !== null) {
+        var translated = natSim.outbound(lab, current, ingress, egress.iface.iface, pkt, nat);
+        if (translated.drop) return result;
+        pkt.src = translated.src;
+      }
       // Outbound lists do not filter what the router itself originates.
       if (current !== deviceId) {
         var out = filter(lab, result, current, egress.iface.iface, 'out', pkt);
@@ -96,8 +110,10 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], 
       if (!answerer) return result;
       result.hops.push({ from: from, to: endpoint(lab, answerer), path: answerer.path, arpTarget: egress.arpTarget, needsArp: needsArp });
       current = answerer.device;
+      ingress = answerer.iface;
       var inbound = filter(lab, result, current, answerer.iface, 'in', pkt);
       if (inbound && inbound.action === 'deny') { result.denied = inbound; return result; }
+      if (nat) { pkt.dst = natSim.inbound(lab, current, ingress, pkt, nat).dst; target = pkt.dst; }
       if (ownsIp(lab, derived, current, target)) { result.ok = true; return result; }
       if (!isRouter(lab, current)) return result; // hosts and layer-2 switches do not forward
     }
@@ -110,10 +126,12 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], 
   function plan(lab, derived, sourceId, targetIp, opts) {
     var result = { reachable: false, unreachable: false, prohibited: false, arpNeeded: false, arpTarget: null, source: null, target: null, hops: [], dupAddr: [], hits: [] };
     var srcIp = (opts && opts.srcIp) || null;
+    var nat = { now: (opts && opts.now) || 0, pending: [] };
+    result.nat = nat;
 
     if (ownsIp(lab, derived, sourceId, targetIp)) { result.reachable = true; return result; }
 
-    var there = walk(lab, derived, sourceId, targetIp, { proto: 'icmp', icmp: 'echo', src: srcIp });
+    var there = walk(lab, derived, sourceId, targetIp, { proto: 'icmp', icmp: 'echo', src: srcIp }, nat);
     result.dupAddr = there.dupAddr;
     result.arpTarget = there.firstTarget;
     result.hits = there.hits.slice();
@@ -123,8 +141,9 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], 
     // The reply, or the router's "unreachable" message, has to find its way back to the sender.
     var last = there.hops[there.hops.length - 1];
     var replier = there.ok ? last.to.device : (there.denied ? there.denied.device : there.noRouteAt);
-    var replyFrom = there.ok ? targetIp : last.to.ip;
-    var back = walk(lab, derived, replier, srcIp || result.source.ip, { proto: 'icmp', icmp: there.ok ? 'echo-reply' : 'unreachable', src: replyFrom });
+    var replyFrom = there.ok ? there.pkt.dst : last.to.ip; // after NAT, the inside local address answers
+    // The reply goes to the source address as the far end saw it, which is the translated one when NAT rewrote it.
+    var back = walk(lab, derived, replier, there.pkt.src, { proto: 'icmp', icmp: there.ok ? 'echo-reply' : 'unreachable', src: replyFrom }, nat);
     result.hits = result.hits.concat(back.hits);
     if (!back.ok) return result;
 
@@ -140,9 +159,10 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], 
   // -> [{ ip, unreachable }]  ip null = no answer (probe or its reply was lost).
   function trace(lab, derived, sourceId, targetIp) {
     if (ownsIp(lab, derived, sourceId, targetIp)) return { done: true, hops: [{ ip: targetIp, unreachable: false }] };
-    var there = walk(lab, derived, sourceId, targetIp, { proto: 'udp', sport: 49152, dport: 33434 });
+    var nat = { now: 0, pending: [] };
+    var there = walk(lab, derived, sourceId, targetIp, { proto: 'udp', sport: 49152, dport: 33434 }, nat);
     var hops = there.hops.map(function (h) {
-      var back = walk(lab, derived, h.to.device, there.hops[0].from.ip, { proto: 'icmp', icmp: 'time-exceeded', src: h.to.ip });
+      var back = walk(lab, derived, h.to.device, there.pkt.src, { proto: 'icmp', icmp: 'time-exceeded', src: h.to.ip }, nat);
       return { ip: back.ok ? h.to.ip : null, unreachable: false, prohibited: false };
     });
     // An access list dropped the probe: inbound, the router answers "!A" in place of its normal reply;
@@ -161,7 +181,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'model/acl'], 
 
   // Would this packet get through? -> { delivered, denied, hops }. No replies are modelled (a one-way check).
   function flow(lab, derived, sourceId, targetIp, pkt) {
-    var there = walk(lab, derived, sourceId, targetIp, pkt);
+    var there = walk(lab, derived, sourceId, targetIp, pkt, { now: 0, pending: [] });
     return { delivered: there.ok, denied: there.denied, hops: there.hops };
   }
 

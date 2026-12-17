@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/nat', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config'], function (derive, events, linkState, cdp, syslog, arp, ping, natSim, routing, macTable, stp, channel, ospf, vlan, runningConfig, configLoader, modelConfig) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -158,7 +158,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         derived: function () { return derive.deriveLab(lab)[id]; },
         iface: function (name) { return derive.deriveLab(lab)[id][name]; },
         // ping: plan the replies (no side effects), then commit the ARP entries and duplicate-address logs.
-        planPing: function (targetIp, srcIp) { return ping.plan(lab, derive.deriveLab(lab), id, targetIp, { srcIp: srcIp || null }); },
+        planPing: function (targetIp, srcIp) { return ping.plan(lab, derive.deriveLab(lab), id, targetIp, { srcIp: srcIp || null, now: now() }); },
         // A ping source: an interface name (its address) or one of this device's own addresses; null when neither.
         sourceAddress: function (spec) {
           var all = device.running.interfaces;
@@ -174,9 +174,19 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
             counts[h.seq] = (counts[h.seq] || 0) + 1;
           });
         },
+        // This router's NAT table: configured static mappings first, then the live entries, and the counters.
+        natTable: function () {
+          var live = natSim.entries(lab, id, now());
+          var state = device.runtime.nat || { hits: 0, misses: 0, expired: 0, peak: 0, peakAt: 0 };
+          return { statics: device.running.nat.static, entries: live, hits: state.hits, misses: state.misses, expired: state.expired, peak: state.peak, peakAgo: now() - state.peakAt };
+        },
+        clearNat: function () { if (device.runtime.nat) device.runtime.nat.entries = []; },
         aclHits: function () { return device.runtime.aclHits || {}; },
         clearAclHits: function (name) { if (!name) device.runtime.aclHits = {}; else if (device.runtime.aclHits) delete device.runtime.aclHits[name]; },
-        commitPing: function (plan) {
+        commitPing: function (plan, count) {
+          var natDevices = {};
+          plan.nat.pending.forEach(function (e) { natDevices[e.device] = true; });
+          Object.keys(natDevices).forEach(function (deviceId) { natSim.commit(lab, deviceId, plan.nat, count || 5); });
           plan.hops.forEach(function (hop) {
             if (!hop.needsArp) return;
             arp.learn(lab.devices[hop.from.device], hop.arpTarget, hop.to.mac, hop.from.iface, now());
