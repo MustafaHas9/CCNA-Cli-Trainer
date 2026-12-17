@@ -45,6 +45,7 @@ Version 1.0.0. What works today:
   switches, vtp version / pruning flags, client VLAN restrictions, show vtp status|password|counters. Challenge Day 56.
 - Layer 3 switching: a Catalyst 3560 model (preset l3-switch) with ip routing, SVIs, routed ports (no switchport), static routes, OSPF and HSRP on SVIs, ACLs on SVIs; the 2960 keeps SVIs but cannot route. Challenge Day 57.
 - Spanning tree protection: root guard (root-inconsistent state, ROOTGUARD_BLOCK/UNBLOCK logs, show spanning-tree inconsistentports and summary), loop guard (config and defaults), BPDU filter (per port and by default; a filtered link hides the neighbour), storm-control levels and action with show storm-control. Challenge Day 58.
+- AAA: aaa new-model, authentication/authorization/accounting method lists, tacacs server / radius server sub-modes and the older host commands, login authentication on lines. Console logins and enable follow the method lists (local, line, enable, none; server groups are treated as unreachable and skipped, so a list with only a group locks you out). Challenge Day 59.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,

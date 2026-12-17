@@ -2,8 +2,8 @@
 CT.define('engine/session', [
   'engine/tokenizer', 'engine/matcher', 'engine/help', 'engine/complete',
   'engine/errors', 'engine/line-editor', 'engine/history', 'engine/jobs', 'engine/context',
-  'engine/pager', 'engine/pipe', 'engine/running-config', 'util/hash', 'model/config'
-], function (tokenizer, matcher, help, complete, errors, editorLib, historyLib, jobs, context, pager, pipeLib, runningConfig, hash, modelConfig) {
+  'engine/pager', 'engine/pipe', 'engine/running-config', 'util/hash', 'model/config', 'model/aaa'
+], function (tokenizer, matcher, help, complete, errors, editorLib, historyLib, jobs, context, pager, pipeLib, runningConfig, hash, modelConfig, aaaModel) {
   'use strict';
 
   // opts: { device, registry: {roots, modes, paramTypes, specsById}, clock, deviceKind, hooks, lab }
@@ -230,9 +230,54 @@ CT.define('engine/session', [
       });
     }
 
+    // aaa new-model: the console login follows the line's method list. A server group is never reachable, so it is skipped.
+    function checkUser(user, answer) {
+      if (user.kind === 'secret') return hash.verifyMd5Crypt(answer, user.value);
+      return answer === (user.enc === 7 ? hash.type7Decode(user.value) : user.value);
+    }
+
+    function aaaFailed(line, methods, attempt) {
+      write('\n% Authentication failed\n\n');
+      if (attempt + 1 >= 3) {
+        write('Press RETURN to get started.\n');
+        state.pendingReturn = true;
+        return;
+      }
+      aaaTry(line, methods, 0, attempt + 1);
+    }
+
+    function aaaTry(line, methods, at, attempt) {
+      if (at >= methods.length) { aaaFailed(line, methods, attempt); return; }
+      var method = methods[at];
+      var running = device.running;
+      if (method === 'none' || method === 'if-authenticated') { showPrompt(); return; }
+      if (method.indexOf('group ') === 0) { aaaTry(line, methods, at + 1, attempt); return; }
+      if (method === 'local' || method === 'local-case') {
+        _awaitInput({ kind: 'line', prompt: 'Username: ' }, function (name) {
+          _awaitInput({ kind: 'password', prompt: 'Password: ' }, function (answer) {
+            var user = running.users.filter(function (u) { return u.name === name; })[0];
+            if (user && checkUser(user, answer)) { showPrompt(); return; }
+            aaaFailed(line, methods, attempt);
+          });
+        });
+        return;
+      }
+      _awaitInput({ kind: 'password', prompt: 'Password: ' }, function (answer) {
+        var ok;
+        if (method === 'enable') ok = running.enable.secret ? hash.verifyMd5Crypt(answer, running.enable.secret) : (!!running.enable.password && answer === (running.enable.passwordEncrypted ? hash.type7Decode(running.enable.password) : running.enable.password));
+        else ok = !!line && !!line.password && checkLinePassword(line, answer);
+        if (ok) { showPrompt(); return; }
+        aaaFailed(line, methods, attempt);
+      });
+    }
+
     function resumeAfterReturn() {
       var line = device.running.lines['con 0'];
-      if (line && line.login && line.password) {
+      var methods = aaaModel.loginMethods(device.running, line);
+      if (methods) {
+        write('\nUser Access Verification\n\n');
+        aaaTry(line, methods, 0, 0);
+      } else if (line && line.login && line.password) {
         write('\nUser Access Verification\n\n');
         attemptConsoleLogin(line, 0);
       } else {

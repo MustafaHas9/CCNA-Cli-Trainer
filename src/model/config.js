@@ -176,6 +176,7 @@ CT.define('model/config', [], function () {
       accessClass: { in: null, out: null },
       login: !!lineDefaults.login,
       loginLocal: false,
+      loginAuth: null, // login authentication <list> (with aaa new-model)
       transport: null, // null = the IOS default (all); otherwise ['telnet', 'ssh'] | ['none'] ...
       execTimeout: [10, 0],
       loggingSynchronous: false
@@ -188,6 +189,7 @@ CT.define('model/config', [], function () {
       service: { passwordEncryption: false },
       enable: { secret: null, password: null },
       ip: { domainLookup: true, domainName: null, sshVersion: null },
+      aaa: { newModel: false, lists: [], tacacs: [], radius: [] }, // lists: { kind, type, level, name, record, methods }; tacacs/radius: named servers (model/aaa.js)
       users: [], // { name, privilege, kind: 'secret'|'password', enc: 0|5|7, value }
       banner: { motd: null, login: null, exec: null },
       logging: { hosts: [], buffered: null, console: null, trap: null, monitor: null },
