@@ -11,6 +11,11 @@ CT.define('commands/global/router-ospf', ['util/ip'], function (ip) {
     var out = ['router ospf ' + p.pid];
     if (p.routerId) out.push(' router-id ' + p.routerId);
     out.push(' log-adjacency-changes');
+    Object.keys(p.areas || {}).sort(function (x, y) { return x - y; }).forEach(function (a) {
+      var cfg = p.areas[a];
+      if (cfg.stub) out.push(' area ' + a + ' stub' + (cfg.stub === 'no-summary' ? ' no-summary' : ''));
+      cfg.ranges.forEach(function (r) { out.push(' area ' + a + ' range ' + r.network + ' ' + r.mask + (r.notAdvertise ? ' not-advertise' : '')); });
+    });
     if (p.refBw !== 100) out.push(' auto-cost reference-bandwidth ' + p.refBw);
     if (p.passiveDefault) out.push(' passive-interface default');
     p.passive.forEach(function (n) { if (!p.passiveDefault) out.push(' passive-interface ' + n); });
@@ -21,6 +26,12 @@ CT.define('commands/global/router-ospf', ['util/ip'], function (ip) {
   }
 
   function process(ctx) { return ctx.config.ospf; }
+  function areaCfg(ctx, id) {
+    var p = process(ctx);
+    if (!p.areas) p.areas = {};
+    return p.areas[id] || (p.areas[id] = { stub: false, ranges: [] });
+  }
+  function prune(ctx, id) { var a = process(ctx).areas[id]; if (a && !a.stub && !a.ranges.length) delete process(ctx).areas[id]; }
   function changed(ctx) { ctx.configChanged('config'); }
   function remove(list, name) { var i = list.indexOf(name); if (i !== -1) list.splice(i, 1); }
   function add(list, name) { if (list.indexOf(name) === -1) list.push(name); }
@@ -32,7 +43,7 @@ CT.define('commands/global/router-ospf', ['util/ip'], function (ip) {
       help: { router: 'Enable a routing process', ospf: 'Open Shortest Path First (OSPF)', '<number(1-65535):pid>': 'Process ID' },
       no: { syntax: 'router ospf <number(1-65535):pid>' },
       render: { section: 'ospf', order: 10, lines: lines },
-      examples: ['router ospf 1\n router-id 1.1.1.1\n log-adjacency-changes\n network 10.0.0.0 0.0.0.3 area 0'],
+      examples: ['router ospf 1\n router-id 1.1.1.1\n log-adjacency-changes\n network 10.0.0.0 0.0.0.3 area 0', 'router ospf 1\n log-adjacency-changes\n area 1 stub no-summary\n area 1 range 10.1.0.0 255.255.0.0\n area 2 range 10.2.0.0 255.255.0.0 not-advertise\n network 10.1.0.0 0.0.255.255 area 1'],
       run: function (ctx) {
         var p = ctx.config.ospf;
         if (ctx.negated) {
@@ -41,7 +52,7 @@ CT.define('commands/global/router-ospf', ['util/ip'], function (ip) {
         }
         if (p && p.pid !== ctx.args.pid) { ctx.out.print('% Only one OSPF process (' + p.pid + ') is supported by this trainer'); return; }
         if (!p) {
-          ctx.config.ospf = { pid: ctx.args.pid, routerId: null, networks: [], passive: [], passiveDefault: false, nonPassive: [], defaultOriginate: null, refBw: 100 };
+          ctx.config.ospf = { pid: ctx.args.pid, routerId: null, networks: [], passive: [], passiveDefault: false, nonPassive: [], defaultOriginate: null, refBw: 100, areas: {} };
           changed(ctx);
         }
         ctx.enterMode('config-router', { protocol: 'ospf' });
@@ -63,6 +74,32 @@ CT.define('commands/global/router-ospf', ['util/ip'], function (ip) {
         var same = function (n) { return n.network === a.network && n.wildcard === a.wildcard && n.area === a.area; };
         if (ctx.negated) process(ctx).networks = list.filter(function (n) { return !same(n); });
         else if (!list.some(same)) list.push({ network: a.network, wildcard: a.wildcard, area: a.area });
+        changed(ctx);
+      }
+    },
+    {
+      id: 'router.area.stub', modes: MODES, syntax: 'area <number(0-4294967295):area> stub [{no-summary}:nosum]',
+      help: { area: 'OSPF area parameters', '<number(0-4294967295):area>': 'OSPF area ID as a decimal value', stub: 'Settings for configuring the area as a stub', 'no-summary': 'Do not send summary LSA into stub area' },
+      no: { syntax: 'area <number(0-4294967295):area> stub [{no-summary}:nosum]' },
+      run: function (ctx) {
+        var cfg = areaCfg(ctx, ctx.args.area);
+        if (ctx.negated) cfg.stub = ctx.args.nosum !== undefined && cfg.stub ? 'stub' : false;
+        else if (ctx.args.area === 0) { ctx.out.print('%OSPF: Backbone can not be configured as stub area'); return; }
+        else cfg.stub = ctx.args.nosum !== undefined ? 'no-summary' : 'stub';
+        prune(ctx, ctx.args.area);
+        changed(ctx);
+      }
+    },
+    {
+      id: 'router.area.range', modes: MODES, syntax: 'area <number(0-4294967295):area> range <ipv4:network> <ipv4:mask> [{not-advertise}:nadv]',
+      help: { area: 'OSPF area parameters', '<number(0-4294967295):area>': 'OSPF area ID as a decimal value', range: 'Summarize routes matching address/mask (border routers only)', '<ipv4:network>': 'IP address to match', '<ipv4:mask>': 'IP mask for address', 'not-advertise': 'DoNotAdvertise this range' },
+      no: { syntax: 'area <number(0-4294967295):area> range <ipv4:network> <ipv4:mask> [{not-advertise}:nadv]' },
+      run: function (ctx) {
+        var a = ctx.args;
+        var cfg = areaCfg(ctx, a.area);
+        cfg.ranges = cfg.ranges.filter(function (r) { return !(r.network === a.network && r.mask === a.mask); });
+        if (!ctx.negated) cfg.ranges.push({ network: a.network, mask: a.mask, notAdvertise: a.nadv !== undefined, cost: null });
+        prune(ctx, a.area);
         changed(ctx);
       }
     },

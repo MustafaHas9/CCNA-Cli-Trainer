@@ -95,6 +95,7 @@ CT.define('commands/show/ospf', ['util/text', 'util/ip', 'model/ifname'], functi
       ' Routing Process "ospf ' + info.pid + '" with ID ' + info.rid,
       ' Supports only single TOS(TOS0) routes', ' Supports opaque LSA', ' Supports Link-local Signaling (LLS)',
       ' Supports area transit capability',
+      ' Supports NSSA (compatible with RFC 3101)'].concat(info.abr ? [' It is an area border router'] : [], info.originates ? [' It is an autonomous system boundary router'] : [], [
       ' Router is not originating router-LSAs with maximum metric',
       ' Initial SPF schedule delay 5000 msecs', ' Minimum hold time between two consecutive SPFs 10000 msecs',
       ' Maximum wait time between two consecutive SPFs 10000 msecs', ' Incremental-SPF disabled',
@@ -102,17 +103,41 @@ CT.define('commands/show/ospf', ['util/text', 'util/ip', 'model/ifname'], functi
       ' Interface flood pacing timer 33 msecs', ' Retransmission pacing timer 66 msecs',
       ' Number of external LSA 0. Checksum Sum 0x000000', ' Number of opaque AS LSA 0. Checksum Sum 0x000000',
       ' Number of DCbitless external and opaque AS LSA 0', ' Number of DoNotAge external and opaque AS LSA 0',
-      ' Number of areas in this router is ' + areas.length + '. ' + areas.length + ' normal 0 stub 0 nssa',
+      ' Number of areas in this router is ' + areas.length + '. ' + (areas.length - info.stubAreas.length) + ' normal ' + info.stubAreas.length + ' stub 0 nssa',
       ' Number of areas transit capable is 0', ' External flood list length 0',
       ' IETF NSF helper support enabled', ' Cisco NSF helper support enabled',
       ' Reference bandwidth unit is ' + ctx.config.ospf.refBw + ' mbps'
-    ];
+    ]);
     areas.forEach(function (a) {
       var count = info.ifaces.filter(function (i) { return i.area === a; }).length;
       lines.push('    Area ' + (a === 0 ? 'BACKBONE(0)' : a), '        Number of interfaces in this area is ' + count,
-        '        Area has no authentication', '        Area ranges are');
+        '        Area has no authentication');
+      var cfg = (ctx.config.ospf.areas || {})[a];
+      if (cfg && cfg.stub) lines.push('        It is a stub area' + (cfg.stub === 'no-summary' ? ', no summary LSA in this area' : ''), info.abr ? '        generates stub default route with cost 1' : '        This router does not generate a stub default route');
+      lines.push('        Area ranges are');
+      ((cfg && cfg.ranges) || []).forEach(function (r) { lines.push('            ' + r.network + '/' + ip.maskToPrefix(r.mask) + ' Active(1) ' + (r.notAdvertise ? 'DoNotAdvertise' : 'Advertise')); });
     });
     ctx.out.lines(lines);
+  }
+
+  function borderRouters(ctx) {
+    var info = ctx.lab.ospf().info;
+    if (!info) return;
+    var byRouter = {};
+    var order = [];
+    info.borders.forEach(function (b) {
+      var rid = ctx.lab.ospfRouterId(b.router);
+      if (!byRouter[rid]) { byRouter[rid] = { rid: rid, kinds: [], b: b }; order.push(rid); }
+      if (byRouter[rid].kinds.indexOf(b.kind) === -1) byRouter[rid].kinds.push(b.kind);
+      if (b.intra) byRouter[rid].b = b;
+    });
+    var lines = ['', 'OSPF Process ' + info.pid + ' internal Routing Table', '', 'Codes: i - Intra-area route, I - Inter-area route', ''];
+    order.forEach(function (rid) {
+      var e = byRouter[rid];
+      var h = e.b.hops[0];
+      lines.push((e.b.intra ? 'i' : 'I') + ' ' + rid + ' [' + e.b.cost + '] via ' + h.via + ', ' + h.iface + ', ' + e.kinds.join('/') + ', Area ' + (e.b.area === undefined ? 0 : e.b.area) + ', SPF 1');
+    });
+    ctx.out.lines(lines.concat(['']));
   }
 
   function protocols(ctx) {
@@ -156,6 +181,7 @@ CT.define('commands/show/ospf', ['util/text', 'util/ip', 'model/ifname'], functi
     spec('show.ip.ospf.neighbor', 'show ip ospf neighbor', { neighbor: 'Neighbor list' }, neighbors),
     spec('show.ip.ospf.interface.brief', 'show ip ospf interface brief', { interface: 'Interface information', brief: 'Brief summary of OSPF interface information' }, brief),
     spec('show.ip.ospf.interface', 'show ip ospf interface [<interface:if>]', { interface: 'Interface information', '<interface:if>': 'Interface name' }, interfaces),
+    spec('show.ip.ospf.border-routers', 'show ip ospf border-routers', { 'border-routers': 'Border and Boundary Router Information' }, borderRouters),
     spec('show.ip.ospf', 'show ip ospf', {}, summary),
     {
       id: 'show.ip.protocols', modes: MODES, altScope: { protocols: { deviceKinds: ['router'] } }, syntax: 'show ip protocols', pipe: true,

@@ -79,7 +79,7 @@ CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'util/ip'], function (l2,
         if (rivals.some(function (r) { return r.code === 'C' || r.ad <= ospf.AD; })) return;
         routes = routes.filter(function (r) { return rivals.indexOf(r) === -1; });
         o.hops.forEach(function (h) {
-          routes.push({ code: 'O', ext: o.type === 'E2' ? 'E2' : null, network: o.network, mask: o.mask, iface: h.iface, nextHop: h.via, ad: ospf.AD, metric: o.cost });
+          routes.push({ code: 'O', ext: o.type === 'E2' ? 'E2' : null, ia: o.type === 'IA', network: o.network, mask: o.mask, iface: h.iface, nextHop: h.via, ad: ospf.AD, metric: o.cost });
         });
       });
     }

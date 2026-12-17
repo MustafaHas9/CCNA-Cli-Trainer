@@ -35,13 +35,13 @@ CT.define('challenge/validators/ospf-rules', [], function () {
       }
     },
     {
-      // A route in the routing table: code 'O' (default), optionally through a given next hop.
+      // A route in the routing table: code 'O' (default; also 'O IA' and 'O E2'), optionally through a given next hop.
       rule: 'route.learned',
       params: { device: 'role', network: 'ip', mask: 'ip', 'via?': 'ip', 'code?': 'string' },
       describe: function (p) { return p.device + ' has a ' + (p.code || 'O') + ' route to ' + p.network + ' ' + p.mask + (p.via ? ' via ' + p.via : ''); },
       check: function (view, p) {
         var hit = view.routes(p.device).some(function (r) {
-          return r.code === (p.code || 'O') && r.network === p.network && r.mask === p.mask && (p.via === undefined || r.nextHop === p.via);
+          return (p.code === 'O IA' ? r.code === 'O' && r.ia : p.code === 'O E2' ? r.code === 'O' && r.ext === 'E2' : r.code === (p.code || 'O')) && r.network === p.network && r.mask === p.mask && (p.via === undefined || r.nextHop === p.via);
         });
         return { pass: hit, detail: hit ? 'route present' : 'no such route' };
       }

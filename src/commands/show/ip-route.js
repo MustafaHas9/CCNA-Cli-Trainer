@@ -22,6 +22,7 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
   function codeColumn(r) {
     var code = r.code === 'S' && r.mask === '0.0.0.0' ? 'S*' : r.code;
     if (r.code === 'O' && r.ext) code = r.mask === '0.0.0.0' ? 'O*' + r.ext : 'O ' + r.ext;
+    else if (r.code === 'O' && r.ia) code = r.mask === '0.0.0.0' ? 'O*IA' : 'O IA';
     return (code + '        ').slice(0, 6);
   }
 
