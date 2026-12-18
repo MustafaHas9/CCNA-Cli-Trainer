@@ -72,7 +72,7 @@ CT.define('sim/ipv6', ['sim/l2-domain', 'sim/ipv6-addr', 'sim/arp', 'sim/ospfv3'
     ((learned && learned.routes) || []).forEach(function (o) {
       var rivals = out.filter(function (r) { return r.len === o.len && v6.equal(r.prefix, o.prefix) && r.code !== 'L'; });
       if (rivals.some(function (r) { return r.code === 'C' || r.ad <= ospfv3.AD; })) return;
-      o.hops.forEach(function (h) { out.push({ code: 'O', ext: o.type === 'E2' ? 'E2' : null, prefix: o.prefix, len: o.len, iface: h.iface, via: h.via, ad: ospfv3.AD, metric: o.cost, explicitIface: true }); });
+      o.hops.forEach(function (h) { out.push({ code: 'O', ia: o.type === 'OI', ext: o.type === 'E2' ? 'E2' : null, prefix: o.prefix, len: o.len, iface: h.iface, via: h.via, ad: ospfv3.AD, metric: o.cost, explicitIface: true }); });
     });
     out.sort(function (a, b) {
       for (var i = 0; i < 8; i++) if (a.prefix[i] !== b.prefix[i]) return a.prefix[i] - b.prefix[i];

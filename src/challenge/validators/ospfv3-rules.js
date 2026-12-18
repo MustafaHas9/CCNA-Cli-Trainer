@@ -31,7 +31,7 @@ CT.define('challenge/validators/ospfv3-rules', ['util/ipv6'], function (v6) {
         var want = v6.parsePrefix(p.prefix);
         var via = p.via ? v6.parse(p.via) : null;
         var hit = view.ipv6Table(p.device).some(function (r) {
-          return r.code === (p.code || 'O') && r.len === want.len && v6.equal(r.prefix, want.addr) && (!via || (r.via && v6.equal(r.via, via)));
+          return (p.code === 'OI' ? r.code === 'O' && r.ia : p.code === 'OE2' ? r.code === 'O' && r.ext === 'E2' : r.code === (p.code || 'O')) && r.len === want.len && v6.equal(r.prefix, want.addr) && (!via || (r.via && v6.equal(r.via, via)));
         });
         return { pass: hit, detail: hit ? 'route present' : 'no such route' };
       }

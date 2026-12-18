@@ -126,17 +126,32 @@ CT.define('sim/ospfv3', ['sim/l2-domain', 'sim/ipv6-addr', 'model/config', 'util
       });
     });
 
-    ids.forEach(function (source) { spf(info, ids, source); });
+    routeAll(info, ids);
     cache = { lab: lab, derived: derived, result: info };
     return info;
   }
 
-  function spf(info, ids, source) {
+  // ---- Areas: per-area SPF, then inter-area routes through the ABRs (same approach as sim/ospf.js, without ranges and stub areas) ----
+
+  function areasOf(entry) {
+    var a = [];
+    entry.ifaces.forEach(function (i) { if (a.indexOf(i.area) === -1) a.push(i.area); });
+    return a;
+  }
+
+  function mergeHops(into, more) {
+    more.forEach(function (h) { if (!into.some(function (x) { return x.iface === h.iface && x.via === h.via; })) into.push(h); });
+  }
+
+  function pkey(prefix, len) { return v6.format(prefix) + '/' + len; }
+
+  // Dijkstra over one area's routers and segments. -> { dist, hops } keyed 'r:<id>' / 's:<segment>'.
+  function areaSpf(info, ids, area, source) {
     var edges = {};
     function add(from, to, cost, via) { (edges[from] || (edges[from] = [])).push({ to: to, cost: cost, via: via }); }
     ids.forEach(function (id) {
       info[id].ifaces.forEach(function (a) {
-        if (!a.peers.length) return;
+        if (a.area !== area || !a.peers.length) return;
         if (a.type === 'point-to-point') a.peers.forEach(function (b) { add('r:' + id, 'r:' + b.router, a.cost, { local: a, remote: b }); });
         else { add('r:' + id, 's:' + a.segment, a.cost, { local: a }); add('s:' + a.segment, 'r:' + id, 0, { remote: a }); }
       });
@@ -146,9 +161,6 @@ CT.define('sim/ospfv3', ['sim/l2-domain', 'sim/ipv6-addr', 'model/config', 'util
     var done = {};
     dist['r:' + source] = 0;
     hops['r:' + source] = [];
-    function mergeHops(into, more) {
-      more.forEach(function (h) { if (!into.some(function (x) { return x.iface === h.iface && x.via === h.via; })) into.push(h); });
-    }
     for (;;) {
       var u = null;
       Object.keys(dist).forEach(function (n) { if (!done[n] && (u === null || dist[n] < dist[u])) u = n; });
@@ -165,43 +177,143 @@ CT.define('sim/ospfv3', ['sim/l2-domain', 'sim/ipv6-addr', 'model/config', 'util
         else if (nd === dist[e.to]) mergeHops(hops[e.to], next);
       });
     }
-
-    var me = info[source];
-    var mine = {};
-    me.ifaces.forEach(function (i) { i.prefixes.forEach(function (p) { mine[v6.format(p.prefix) + '/' + p.len] = true; }); });
-    var best = {};
-    function offer(prefix, len, cost, nextHops, type) {
-      var k = v6.format(prefix) + '/' + len;
-      if (mine[k] && type === 'O') return;
-      var good = nextHops.filter(function (h) { return h.via !== null; });
-      if (!good.length) return;
-      if (!best[k] || cost < best[k].cost) best[k] = { prefix: prefix, len: len, cost: cost, hops: good.slice(), type: type };
-      else if (cost === best[k].cost) mergeHops(best[k].hops, good);
-    }
-    ids.forEach(function (id) {
-      if (id === source) return;
-      info[id].ifaces.forEach(function (a) {
-        var transit = a.peers.length > 0 && a.type !== 'point-to-point';
-        a.prefixes.forEach(function (p) {
-          if (transit) {
-            var seg = 's:' + a.segment;
-            if (dist[seg] !== undefined) offer(p.prefix, p.len, dist[seg], hops[seg], 'O');
-          } else if (dist['r:' + id] !== undefined) offer(p.prefix, p.len, dist['r:' + id] + a.cost, hops['r:' + id], 'O');
-        });
-      });
-    });
-
-    var nearest = null;
-    ids.forEach(function (id) {
-      if (id === source || dist['r:' + id] === undefined || !info[id].originates) return;
-      if (nearest === null || dist['r:' + id] < dist['r:' + nearest]) nearest = id;
-    });
-    ids.forEach(function (id) {
-      if (id === source || dist['r:' + id] === undefined || !info[id].originates) return;
-      if (dist['r:' + id] === dist['r:' + nearest]) offer([0, 0, 0, 0, 0, 0, 0, 0], 0, 1, hops['r:' + id], 'E2');
-    });
-    me.routes = Object.keys(best).map(function (k) { return best[k]; });
+    return { dist: dist, hops: hops };
   }
 
+  function routeAll(info, ids) {
+    var S = {};
+    ids.forEach(function (id) { S[id] = {}; areasOf(info[id]).forEach(function (a) { S[id][a] = areaSpf(info, ids, a, id); }); });
+    var abrs = ids.filter(function (id) { var a = areasOf(info[id]); return a.indexOf(0) !== -1 && a.length > 1; });
+    abrs.forEach(function (id) { info[id].abr = true; });
+
+    // What a router knows from its own areas: intra-area prefixes and ASBR locations.
+    function intra(id) {
+      var mine = {};
+      info[id].ifaces.forEach(function (i) { i.prefixes.forEach(function (p) { mine[pkey(p.prefix, p.len)] = true; }); });
+      var found = {};
+      function offer(key, entry) {
+        if (found[key] && found[key].cost < entry.cost) return;
+        if (found[key] && found[key].cost === entry.cost) { mergeHops(found[key].hops, entry.hops); return; }
+        found[key] = entry;
+      }
+      // Its own networks are never installed, but an ABR still advertises them into its other areas.
+      info[id].ifaces.forEach(function (i) {
+        i.prefixes.forEach(function (p) { offer(pkey(p.prefix, p.len), { key: pkey(p.prefix, p.len), kind: 'prefix', prefix: p.prefix, len: p.len, cost: i.cost, hops: [], area: i.area, intra: true, own: true }); });
+      });
+      areasOf(info[id]).forEach(function (area) {
+        var spf = S[id][area];
+        ids.forEach(function (o) {
+          if (o === id) return;
+          info[o].ifaces.forEach(function (a) {
+            if (a.area !== area) return;
+            var transit = a.peers.length > 0 && a.type !== 'point-to-point';
+            var cost = null;
+            var hops = null;
+            if (transit) { if (spf.dist['s:' + a.segment] !== undefined) { cost = spf.dist['s:' + a.segment]; hops = spf.hops['s:' + a.segment]; } }
+            else if (spf.dist['r:' + o] !== undefined) { cost = spf.dist['r:' + o] + a.cost; hops = spf.hops['r:' + o]; }
+            if (cost === null) return;
+            var good = hops.filter(function (h) { return h.via !== null; });
+            if (!good.length) return;
+            a.prefixes.forEach(function (p) {
+              var k = pkey(p.prefix, p.len);
+              if (!mine[k]) offer(k, { key: k, kind: 'prefix', prefix: p.prefix, len: p.len, cost: cost, hops: good.slice(), area: area, intra: true });
+            });
+          });
+          if (info[o].originates && spf.dist['r:' + o] !== undefined) {
+            var good2 = spf.hops['r:' + o].filter(function (h) { return h.via !== null; });
+            if (good2.length) offer('asbr:' + o, { key: 'asbr:' + o, kind: 'asbr', router: o, cost: spf.dist['r:' + o], hops: good2.slice(), area: area, intra: true });
+          }
+        });
+      });
+      return found;
+    }
+    var own = {};
+    ids.forEach(function (id) { own[id] = intra(id); });
+
+    // Summaries each ABR floods: into the backbone (S0) and into every other area (SA).
+    var S0 = {};
+    var SA = {};
+    abrs.forEach(function (b) { S0[b] = {}; SA[b] = {}; });
+    function table(b) {
+      var t = {};
+      Object.keys(own[b]).forEach(function (k) { t[k] = own[b][k]; });
+      abrs.forEach(function (c) {
+        if (c === b || !S[b][0] || S[b][0].dist['r:' + c] === undefined) return;
+        var base = S[b][0].dist['r:' + c];
+        var hops = S[b][0].hops['r:' + c].filter(function (h) { return h.via !== null; });
+        if (!hops.length) return;
+        Object.keys(S0[c]).forEach(function (k) {
+          var m = S0[c][k];
+          if (t[k] && t[k].intra) return;
+          var cost = base + m.cost;
+          if (!t[k] || cost < t[k].cost) t[k] = { key: k, kind: m.kind, prefix: m.prefix, len: m.len, router: m.router, cost: cost, hops: hops.slice(), area: 0, intra: false };
+          else if (cost === t[k].cost && !t[k].intra) mergeHops(t[k].hops, hops);
+        });
+      });
+      return t;
+    }
+    var changed = true;
+    var T = {};
+    for (var round = 0; changed && round < 12; round++) {
+      changed = false;
+      abrs.forEach(function (b) {
+        T[b] = table(b);
+        var list = Object.keys(T[b]).map(function (k) { return T[b][k]; });
+        var next0 = {};
+        list.filter(function (e) { return e.intra && e.area !== 0; }).forEach(function (e) { next0[e.key] = { kind: e.kind, prefix: e.prefix, len: e.len, router: e.router, cost: e.cost }; });
+        var nextA = {};
+        areasOf(info[b]).filter(function (a) { return a !== 0; }).forEach(function (a) {
+          var out = {};
+          list.filter(function (e) { return (e.intra && e.area !== a) || !e.intra; }).forEach(function (e) {
+            if (out[e.key] === undefined || e.cost < out[e.key].cost) out[e.key] = { kind: e.kind, prefix: e.prefix, len: e.len, router: e.router, cost: e.cost };
+          });
+          nextA[a] = out;
+        });
+        if (JSON.stringify(next0) !== JSON.stringify(S0[b]) || JSON.stringify(nextA) !== JSON.stringify(SA[b])) changed = true;
+        S0[b] = next0;
+        SA[b] = nextA;
+      });
+    }
+
+    ids.forEach(function (id) {
+      var me = info[id];
+      var isAbr = abrs.indexOf(id) !== -1;
+      var best = {};
+      Object.keys(own[id]).forEach(function (k) { best[k] = own[id][k]; });
+      var mineKeys = {};
+      me.ifaces.forEach(function (i) { i.prefixes.forEach(function (p) { mineKeys[pkey(p.prefix, p.len)] = true; }); });
+      areasOf(me).forEach(function (area) {
+        if (isAbr && area !== 0) return; // an ABR only trusts backbone summaries
+        abrs.forEach(function (b) {
+          if (b === id || !S[id][area] || S[id][area].dist['r:' + b] === undefined) return;
+          if (areasOf(info[b]).indexOf(area) === -1) return;
+          var hops = S[id][area].hops['r:' + b].filter(function (h) { return h.via !== null; });
+          if (!hops.length) return;
+          var set = area === 0 ? S0[b] : SA[b][area] || {};
+          Object.keys(set).forEach(function (k) {
+            var m = set[k];
+            if (mineKeys[k] || (best[k] && best[k].intra)) return;
+            var cost = S[id][area].dist['r:' + b] + m.cost;
+            if (!best[k] || cost < best[k].cost) best[k] = { key: k, kind: m.kind, prefix: m.prefix, len: m.len, router: m.router, cost: cost, hops: hops.slice(), intra: false };
+            else if (cost === best[k].cost && !best[k].intra) mergeHops(best[k].hops, hops);
+          });
+        });
+      });
+      var routes = [];
+      Object.keys(best).forEach(function (k) {
+        var e = best[k];
+        if (e.kind === 'prefix' && !e.own) routes.push({ prefix: e.prefix, len: e.len, cost: e.cost, hops: e.hops, type: e.intra ? 'O' : 'OI' });
+      });
+      // External default: the nearest ASBR(s) that originate one.
+      var nearest = null;
+      Object.keys(best).forEach(function (k) { var e = best[k]; if (e.kind === 'asbr' && e.router !== id && (nearest === null || e.cost < nearest)) nearest = e.cost; });
+      if (nearest !== null) {
+        var hops = [];
+        Object.keys(best).forEach(function (k) { var e = best[k]; if (e.kind === 'asbr' && e.router !== id && e.cost === nearest) mergeHops(hops, e.hops); });
+        if (hops.length) routes.push({ prefix: [0, 0, 0, 0, 0, 0, 0, 0], len: 0, cost: 1, hops: hops, type: 'E2' });
+      }
+      me.routes = routes;
+    });
+  }
   return { compute: compute, AD: AD };
 });

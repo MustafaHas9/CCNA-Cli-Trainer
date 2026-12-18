@@ -81,14 +81,14 @@ CT.define('commands/show/ospfv3', ['util/text', 'util/ipv6', 'model/ifname'], fu
     var lines = [
       ' Routing Process "ospfv3 ' + info.pid + '" with ID ' + info.rid,
       ' Supports NSSA (compatible with RFC 3101)', ' Event-log disabled',
-      ' It is an autonomous system boundary router: ' + (info.originates ? 'yes' : 'no'),
+      ' It is an autonomous system boundary router: ' + (info.originates ? 'yes' : 'no')].concat(info.abr ? [' It is an area border router'] : [], [
       ' Router is not originating router-LSAs with maximum metric',
       ' Initial SPF schedule delay 5000 msecs', ' Minimum hold time between two consecutive SPFs 10000 msecs',
       ' Maximum wait time between two consecutive SPFs 10000 msecs', ' Minimum LSA interval 5 secs', ' Minimum LSA arrival 1000 msecs',
       ' LSA group pacing timer 240 secs', ' Interface flood pacing timer 33 msecs', ' Retransmission pacing timer 66 msecs',
       ' Number of external LSA 0. Checksum Sum 0x000000', ' Number of areas in this router is ' + areas.length + '. ' + areas.length + ' normal 0 stub 0 nssa',
       ' Graceful restart helper support enabled', ' Reference bandwidth unit is ' + ctx.config.ospfv3.refBw + ' mbps'
-    ];
+    ]);
     areas.forEach(function (a) {
       var count = info.ifaces.filter(function (i) { return i.area === a; }).length;
       lines.push('    Area ' + (a === 0 ? 'BACKBONE(0)' : a), '        Number of interfaces in this area is ' + count, '        SPF algorithm executed 1 times', '        Number of LSA 1. Checksum Sum 0x000000');

@@ -68,7 +68,7 @@ CT.define('commands/show/ipv6', ['util/text', 'util/ipv6', 'model/config', 'mode
       else if (r.code === 'L') via = 'via ' + r.iface + ', receive';
       else if (r.via) via = 'via ' + f(r.via) + (r.explicitIface || r.code === 'ND' || r.code === 'O' ? ', ' + r.iface : '');
       else via = 'via ' + r.iface + ', directly connected';
-      out.push(text.padRight(r.ext ? 'OE2' : r.code, 4) + f(r.prefix) + '/' + r.len + ' [' + r.ad + '/' + r.metric + ']', '     ' + via);
+      out.push(text.padRight(r.ext ? 'OE2' : (r.ia ? 'OI' : r.code), 4) + f(r.prefix) + '/' + r.len + ' [' + r.ad + '/' + r.metric + ']', '     ' + via);
     });
     out.push('L   FF00::/8 [0/0]', '     via Null0, receive');
     ctx.out.lines(CODES.map(function (l) { return l.replace('{N}', rows.length + 1); }).concat(out));
