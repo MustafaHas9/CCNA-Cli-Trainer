@@ -1,11 +1,11 @@
 // src/app/main.js — composition root: single-router sandbox with saved state (ARCHITECTURE §4.1, §7). [P1-01, P1-14, P1-15]
 CT.define('app/main', [
   'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
-  'model/lab', 'content/presets/lab-full', 'devices/cisco-2911', 'devices/cisco-2960',
+  'model/lab', 'content/presets/lab-full', 'devices/cisco-2911', 'devices/cisco-2960', 'devices/cisco-3560',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
   'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog',
   'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view'
-], function (plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960,
+], function (plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
   session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, challengeEnv, challengeArea, dom, progressView) {
   'use strict';
 
@@ -31,7 +31,7 @@ CT.define('app/main', [
     var state = stateLib.create(persist.get('settings'));
     var registry = plugins.collect();
     var clock = clockLib.createRealClock();
-    var lab = labLib.createFromPreset(preset, { 'cisco-2911': cisco2911, 'cisco-2960': cisco2960 });
+    var lab = labLib.createFromPreset(preset, { 'cisco-2911': cisco2911, 'cisco-2960': cisco2960, 'cisco-3560': cisco3560 });
     actions.restoreLab(lab, persist.get('labSandbox'), registry);
     var controller = labController.createLab(lab, registry, clock);
 

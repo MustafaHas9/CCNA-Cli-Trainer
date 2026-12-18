@@ -7,7 +7,7 @@ CT.define('content/presets/lab-full', [], function () {
     name: 'Full lab',
     devices: [
       { role: 'R1', id: 'dev-r1', model: 'cisco-2911', x: 500, y: 180 },
-      { role: 'SW1', id: 'dev-sw1', model: 'cisco-2960', x: 300, y: 180 },
+      { role: 'SW1', id: 'dev-sw1', model: 'cisco-3560', x: 300, y: 180 },
       { role: 'R2', id: 'dev-r2', model: 'cisco-2911', x: 700, y: 180, identity: { macSeed: '0002.1698', serial: 'FTX1524B2R2' } },
       { role: 'R3', id: 'dev-r3', model: 'cisco-2911', x: 600, y: 330, identity: { macSeed: '0003.4a11', serial: 'FTX1524B3R3' } },
       { role: 'SW2', id: 'dev-sw2', model: 'cisco-2960', x: 100, y: 180,

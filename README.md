@@ -54,6 +54,7 @@ Version 1.0.0. What works today:
 - Quiz challenges: a new multiple-choice challenge type (no console) with instant marking, hints, stars and spaced review. Day 65: 40 network-fundamentals questions (OSI/TCP-IP, ports, cabling, switching, subnetting, IPv4/IPv6 addressing, wireless, virtualization, topologies).
 - Day 66 quizzes: automation, programmability and SDN (planes, controllers, northbound/southbound, REST verbs and status codes, JSON/YAML/XML, YANG/NETCONF, Ansible/Puppet/Chef/Terraform, telemetry). The choices of Days 65-66 are rotated so the right answer varies.
 - Day 67 quizzes: security fundamentals (CIA, threats, malware, social engineering, attacks, AAA/TACACS+/RADIUS, VPNs/IPsec, Layer 2 security, firewalls/IPS, WPA2/WPA3, syslog/SNMP/SSH).
+- Sandbox: SW1 is now a multilayer Catalyst 3560 (SW2 stays a 2960), so ip routing, SVIs with OSPF/HSRP/DHCP/IPv6 and routed EtherChannels can be tried in the free lab. Saved sandbox configs are replayed onto the new model.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
