@@ -1,5 +1,5 @@
 // src/sim/routing.js — a router's routing table (connected, local, static) and longest-prefix lookup. [P4-01]
-CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'util/ip'], function (l2, ospf, ip) {
+CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'sim/eigrp', 'util/ip'], function (l2, ospf, eigrp, ip) {
   'use strict';
 
   function prefixLen(mask) { return ip.maskToPrefix(mask); }
@@ -68,6 +68,17 @@ CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'util/ip'], function (l2,
         }
         installed[key] = s.ad;
         routes.push({ code: 'S', network: s.network, mask: s.mask, iface: s.iface || null, nextHop: s.nextHop || null, ad: s.ad });
+      });
+    }
+
+    // EIGRP routes (distance 90) lose to connected and to statics with a lower distance, and replace floating statics.
+    var dual = eigrp.compute(lab, derived)[deviceId];
+    if (dual) {
+      dual.routes.forEach(function (o) {
+        var rivals = routes.filter(function (r) { return r.network === o.network && r.mask === o.mask; });
+        if (rivals.some(function (r) { return r.code === 'C' || r.ad <= eigrp.AD; })) return;
+        routes = routes.filter(function (r) { return rivals.indexOf(r) === -1; });
+        o.hops.forEach(function (h) { routes.push({ code: 'D', network: o.network, mask: o.mask, iface: h.iface, nextHop: h.via, ad: eigrp.AD, metric: o.metric }); });
       });
     }
 

@@ -161,7 +161,7 @@ CT.define('commands/show/interfaces', ['util/ip', 'util/mac', 'model/config', 'm
       '  Hardware is CN Gigabit Ethernet, address is ' + address + ' (bia ' + address + ')'
     ];
     if (ifc.ip) lines.push('  Internet address is ' + ifc.ip.address + '/' + ip.maskToPrefix(ifc.ip.mask));
-    lines.push('  MTU 1500 bytes, BW ' + rate.bw + ' Kbit, DLY ' + rate.dly + ' usec,');
+    lines.push('  MTU 1500 bytes, BW ' + (ifc.bandwidth || rate.bw) + ' Kbit, DLY ' + (ifc.delay ? ifc.delay * 10 : rate.dly) + ' usec,');
     lines.push('     reliability 255/255, txload 1/255, rxload 1/255');
     if (modelConfig.isSubinterface(name)) {
       var tag = ifc.encapsulation;

@@ -57,6 +57,7 @@ Version 1.0.0. What works today:
 - Sandbox: SW1 is now a multilayer Catalyst 3560 (SW2 stays a 2960), so ip routing, SVIs with OSPF/HSRP/DHCP/IPv6 and routed EtherChannels can be tried in the free lab. Saved sandbox configs are replayed onto the new model.
 - Multi-area OSPFv3: per-area SPF, ABRs, OI inter-area routes, the ABR line in show ipv6 ospf, area-matched adjacencies. Challenge Day 68.
 - Wireless and WLC (Day 69): 24 quizzes (standards, RF, CAPWAP/split-MAC, AP modes, WLC interfaces and QoS, security, roaming) plus switch-side CLI labs (trunk to a WLC, AP access port, WLC LAG with channel-group mode on). The WLC itself is a GUI product and is not simulated.
+- EIGRP (classic, one AS): router eigrp, network (wildcard or classful), passive-interface, router-id, maximum-paths/variance (config only), bandwidth and delay on interfaces, composite metric with default K values (D routes, AD 90, ECMP), show ip eigrp neighbors/interfaces/topology, show ip protocols, %DUAL-5-NBRCHANGE messages. Challenge Day 70.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,

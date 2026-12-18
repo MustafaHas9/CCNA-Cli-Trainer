@@ -101,7 +101,7 @@ CT.define('model/config', [], function () {
   function defaultSubinterfaceConfig() {
     var cfg = defaultInterfaceConfig(null);
     cfg.encapsulation = null; // { vlan, native }
-    cfg.servicePolicy = { input: null, output: null };
+    cfg.servicePolicy = { input: null, output: null }; cfg.bandwidth = null; cfg.delay = null;
     cfg.ospf = defaultOspf();
     cfg.accessGroup = defaultAccessGroup();
     cfg.nat = null;
@@ -147,7 +147,8 @@ CT.define('model/config', [], function () {
     cfg.hsrp = defaultHsrp(); cfg.vrrp = defaultFhrp(); cfg.glbp = defaultFhrp();
     cfg.ipv6 = defaultIpv6();
     cfg.ospf3 = defaultOspf3();
-    cfg.servicePolicy = { input: null, output: null };
+    cfg.servicePolicy = { input: null, output: null }; cfg.bandwidth = null; cfg.delay = null;
+    cfg.bandwidth = null; cfg.delay = null;
     return cfg;
   }
 
@@ -167,7 +168,7 @@ CT.define('model/config', [], function () {
       cdp: true
     };
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
-    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; cfg.hsrp = defaultHsrp(); cfg.vrrp = defaultFhrp(); cfg.glbp = defaultFhrp(); cfg.servicePolicy = { input: null, output: null }; } // nat: 'inside' | 'outside'
+    if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; cfg.hsrp = defaultHsrp(); cfg.vrrp = defaultFhrp(); cfg.glbp = defaultFhrp(); cfg.servicePolicy = { input: null, output: null }; cfg.bandwidth = null; cfg.delay = null; } // nat: 'inside' | 'outside'
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ipv6 = defaultIpv6();
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf3 = defaultOspf3();
     return cfg;
@@ -230,6 +231,8 @@ CT.define('model/config', [], function () {
       tree.dhcp = { excluded: [], pools: [] };
       // QoS (MQC): classMaps [{ name, type: 'match-all'|'match-any', matches: [text] }], policyMaps [{ name, classes: [{ name, actions: { key: text } }] }].
       tree.qos = { classMaps: [], policyMaps: [] };
+      // EIGRP (classic): { as, routerId, networks: [{ network, wildcard|null }], passive: [], passiveDefault, nonPassive: [], autoSummary, maxPaths, variance } or null.
+      tree.eigrp = null;
     }
 
     listInterfaceNames(profile).forEach(function (name) {

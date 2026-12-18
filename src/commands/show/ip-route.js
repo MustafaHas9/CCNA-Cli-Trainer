@@ -33,7 +33,7 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
   }
 
   function tail(r) {
-    if (r.code === 'O') return ' [' + r.ad + '/' + r.metric + '] via ' + r.nextHop + ', ' + clock(r.age || 0) + ', ' + r.iface;
+    if (r.code === 'O' || r.code === 'D') return ' [' + r.ad + '/' + r.metric + '] via ' + r.nextHop + ', ' + clock(r.age || 0) + ', ' + r.iface;
     if (r.code !== 'S') return ' is directly connected, ' + r.iface;
     if (r.nextHop) return ' [' + r.ad + '/0] via ' + r.nextHop + (r.iface ? ', ' + r.iface : '');
     return ' is directly connected, ' + r.iface;
@@ -69,7 +69,7 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
     var column = 0;
     routes.forEach(function (r) {
       var key = r.network + '/' + r.mask;
-      if (key === previous && (r.code === 'S' || r.code === 'O') && r.nextHop) {
+      if (key === previous && (r.code === 'S' || r.code === 'O' || r.code === 'D') && r.nextHop) {
         out.push(new Array(column + 1).join(' ') + tail(r).slice(1));
         return;
       }
@@ -111,12 +111,12 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
     id: 'show.ip.route',
     modes: ['user-exec', 'priv-exec'],
     altScope: { route: { deviceKinds: ['router'] } },
-    syntax: 'show ip route [{connected|ospf|static}:protocol]',
+    syntax: 'show ip route [{connected|ospf|static|eigrp}:protocol]',
     pipe: true,
-    help: { ip: 'IP information', route: 'IP routing table', connected: 'Connected', ospf: 'Open Shortest Path First (OSPF)', static: 'Static routes' },
+    help: { ip: 'IP information', route: 'IP routing table', connected: 'Connected', ospf: 'Open Shortest Path First (OSPF)', static: 'Static routes', eigrp: 'Enhanced Interior Gateway Routing Protocol (EIGRP)' },
     run: function (ctx) {
       var all = ctx.lab.routeTable();
-      var wanted = { connected: ['C', 'L'], ospf: ['O'], static: ['S'] }[ctx.args.protocol];
+      var wanted = { connected: ['C', 'L'], ospf: ['O'], static: ['S'], eigrp: ['D'] }[ctx.args.protocol];
       var shown = wanted ? all.filter(function (r) { return wanted.indexOf(r.code) !== -1; }) : all;
       var lines = render(shown);
       if (wanted) {

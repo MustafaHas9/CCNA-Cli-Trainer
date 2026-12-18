@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/fhrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, fhrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/fhrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/eigrp', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, fhrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, eigrp, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -82,7 +82,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         var liveRoutes = {};
         var liveNeighbors = {};
         routing.table(lab, derived, id).forEach(function (r) {
-          if (r.code !== 'O') return;
+          if (r.code !== 'O' && r.code !== 'D') return;
           var k = r.network + '/' + r.mask + '|' + r.nextHop;
           liveRoutes[k] = true;
           if (routes[k] === undefined) routes[k] = now();
@@ -178,6 +178,24 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         });
       });
       });
+      // EIGRP neighbours coming up or going away (%DUAL-5-NBRCHANGE).
+      (function () {
+        var oldE = eigrp.compute(lab, prev);
+        var newE = eigrp.compute(lab, next);
+        Object.keys(lab.devices).forEach(function (id) {
+          if (id === opts.quiet) return;
+          function set(table) { var s = {}; ((table[id] && table[id].neighbors) || []).forEach(function (n) { s[n.iface + '|' + n.address] = n; }); return s; }
+          var before = set(oldE);
+          var after = set(newE);
+          var as = (newE[id] || oldE[id] || {}).as;
+          Object.keys(after).forEach(function (k) { if (!before[k]) later(id, syslog.eigrpAdjacency(as, after[k].address, after[k].iface, true, 'new adjacency'), ADJACENCY_UP_DELAY_MS); });
+          Object.keys(before).forEach(function (k) {
+            if (after[k]) return;
+            var down = !next[id][before[k].iface] || next[id][before[k].iface].protocol !== 'up';
+            later(id, syslog.eigrpAdjacency(as, before[k].address, before[k].iface, false, down ? 'interface down' : 'holding time expired'), down ? 0 : DEAD_TIMER_MS);
+          });
+        });
+      })();
       trackMismatch(next);
       trackLearned(next);
       trackProtocol(next);
@@ -278,7 +296,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           trackLearned(derived);
           var seen = device.runtime.routeSeen;
           return routing.table(lab, derived, id).map(function (r) {
-            if (r.code === 'O') r.age = now() - seen[r.network + '/' + r.mask + '|' + r.nextHop];
+            if (r.code === 'O' || r.code === 'D') r.age = now() - seen[r.network + '/' + r.mask + '|' + r.nextHop];
             return r;
           });
         },
@@ -290,6 +308,20 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           trackLearned(derived);
           var info = ospf.compute(lab, derived)[id] || null;
           if (info) info.neighbors.forEach(function (n) { n.upFor = now() - device.runtime.neighborSeen[n.iface + '|' + n.rid]; });
+          return { info: info, now: now() };
+        },
+        // This router's EIGRP view (sim/eigrp.js): neighbours get an uptime.
+        eigrp: function () {
+          var info = eigrp.compute(lab, derive.deriveLab(lab))[id] || null;
+          var seen = device.runtime.eigrpSeen || (device.runtime.eigrpSeen = {});
+          var live = {};
+          if (info) info.neighbors.forEach(function (n) {
+            var k = n.iface + '|' + n.address;
+            live[k] = true;
+            if (seen[k] === undefined) seen[k] = now();
+            n.upFor = now() - seen[k];
+          });
+          Object.keys(seen).forEach(function (k) { if (!live[k]) delete seen[k]; });
           return { info: info, now: now() };
         },
         ospfv3RouterId: function (deviceId) { var i = ospfv3.compute(lab, derive.deriveLab(lab))[deviceId]; return i ? i.rid : null; },

@@ -146,6 +146,50 @@ CT.define('commands/show/ospf', ['util/text', 'util/ip', 'model/ifname'], functi
   }
 
   function protocols(ctx) {
+    eigrpProtocols(ctx);
+    ospfProtocols(ctx);
+  }
+
+  function eigrpProtocols(ctx) {
+    var p = ctx.config.eigrp;
+    var info = p && ctx.lab.eigrp().info;
+    if (!p || !info) return;
+    var lines = [
+      '', 'Routing Protocol is "eigrp ' + p.as + '"',
+      '  Outgoing update filter list for all interfaces is not set',
+      '  Incoming update filter list for all interfaces is not set',
+      '  Default networks flagged in outgoing updates',
+      '  Default networks accepted from incoming updates',
+      '  EIGRP-IPv4 Protocol for AS(' + p.as + ')',
+      '    Metric weight K1=1, K2=0, K3=1, K4=0, K5=0',
+      '    NSF-aware route hold timer is 240',
+      '    Router-ID: ' + info.rid,
+      '    Topology : 0 (base)',
+      '      Active Timer: 3 min',
+      '      Distance: internal 90 external 170',
+      '      Maximum path: ' + p.maxPaths,
+      '      Maximum hopcount 100',
+      '      Maximum metric variance ' + p.variance,
+      '',
+      '  Automatic Summarization: ' + (p.autoSummary ? 'enabled' : 'disabled'),
+      '  Maximum path: ' + p.maxPaths,
+      '  Routing for Networks:'
+    ];
+    p.networks.forEach(function (n) { lines.push('    ' + n.network + (n.wildcard ? '/' + ip.maskToPrefix(ip.format((~ip.parse(n.wildcard)) >>> 0)) : '')); });
+    var passive = info.ifaces.filter(function (i) { return i.passive; });
+    if (passive.length) { lines.push('  Passive Interface(s):'); passive.forEach(function (i) { lines.push('    ' + ifname.short(i.name, ctx.profile)); }); }
+    lines.push('  Routing Information Sources:', '    Gateway         Distance      Last Update');
+    var seen = {};
+    info.neighbors.forEach(function (n) {
+      if (seen[n.address]) return;
+      seen[n.address] = true;
+      lines.push('    ' + text.padRight(n.address, 16) + text.padLeft('90', 8) + '      ' + clock(n.upFor || 0));
+    });
+    lines.push('  Distance: internal 90 external 170', '');
+    ctx.out.lines(lines);
+  }
+
+  function ospfProtocols(ctx) {
     var view = ctx.lab.ospf();
     var info = view.info;
     var p = ctx.config.ospf;
