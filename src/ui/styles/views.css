@@ -73,6 +73,15 @@
 .ct-filter select {
   background: #3c3c3c; color: #e6e6e6; border: 1px solid #5a5a5a; border-radius: 3px; padding: 3px 6px; font-family: inherit;
 }
+.ct-exam-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.ct-exam-timer { font-variant-numeric: tabular-nums; color: #f0b429; }
+.ct-exam-setup { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.ct-exam-palette { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; }
+.ct-exam-q { min-width: 32px; }
+.ct-exam-answered { border-color: #4caf50; }
+.ct-exam-flagged { border-color: #f0b429; }
+.ct-choice-picked { border-color: #569cd6; }
+.ct-exam-review { margin: 10px 0; padding: 8px; border: 1px solid #3c3c3c; border-radius: 4px; }
 .ct-choices { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
 .ct-choice { text-align: left; }
 .ct-choice-right { border-color: #4caf50; }

@@ -111,6 +111,28 @@ CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage', 'a
           t.ok(all(root, '.ct-choice').every(function (b) { return b.disabled; }), 'choices are locked after the pass');
         });
       } },
+      { name: 'the Exam tab: start a 10-question exam, answer, finish and see the score with a review', run: function (t) {
+        withApp(function (root) {
+          byText(root, '.ct-nav', 'Exam').click();
+          t.ok(root.querySelector('.ct-exam-count') !== null, 'setup is shown');
+          byText(root, '.ct-exam .ct-btn', 'Start exam').click();
+          t.ok(root.textContent.indexOf('Question 1 of 10') !== -1, 'the first question');
+          for (var i = 0; i < 10; i++) {
+            all(root, '.ct-choice')[0].click();
+            if (i < 9) byText(root, '.ct-exam .ct-btn', 'Next').click();
+          }
+          t.equal(all(root, '.ct-exam-answered').length, 10, 'every question is marked as answered');
+          var nativeConfirm = window.confirm;
+          window.confirm = function () { return true; };
+          byText(root, '.ct-exam .ct-btn', 'Finish exam').click();
+          window.confirm = nativeConfirm;
+          var text = root.querySelector('.ct-exam').textContent;
+          t.ok(/(Pass|Not passed) - \d+ \/ 10 \(/.test(text), text);
+          t.ok(text.indexOf('Topic') !== -1 && byText(root, '.ct-exam .ct-btn', 'New exam') !== undefined);
+          byText(root, '.ct-exam .ct-btn', 'New exam').click();
+          t.ok(root.querySelector('.ct-exam-count') !== null, 'back to setup');
+        });
+      } },
       { name: 'Give up shows the solution and no stars; Back returns to the list with the status unchanged', run: function (t) {
         withApp(function (root) {
           openChallenges(root);

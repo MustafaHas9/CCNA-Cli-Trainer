@@ -135,3 +135,5 @@ tests/         unit, transcript and browser tests    tools/     build, test and 
 ```
 
 Comments such as `IOS-BEHAVIOR §11.2` refer to private reference notes that are not part of this repository.
+
+- **Mock exam**: an Exam tab builds a random multiple-choice exam from the quiz packs, with optional timer, topic breakdown and wrong-answer review.

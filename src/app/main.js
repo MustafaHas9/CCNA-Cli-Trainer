@@ -4,9 +4,9 @@ CT.define('app/main', [
   'model/lab', 'content/presets/lab-full', 'devices/cisco-2911', 'devices/cisco-2960', 'devices/cisco-3560',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
   'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog',
-  'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view'
+  'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view', 'ui/views/exam-view', 'challenge/exam'
 ], function (plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
-  session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, challengeEnv, challengeArea, dom, progressView) {
+  session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, challengeEnv, challengeArea, dom, progressView, examView, examLib) {
   'use strict';
 
   function bannerFor(ev) {
@@ -58,7 +58,8 @@ CT.define('app/main', [
       sandbox: dom.h('div', { className: 'ct-view' }),
       challenges: dom.h('div', { className: 'ct-view' }),
       challenge: dom.h('div', { className: 'ct-view' }),
-      progress: dom.h('div', { className: 'ct-view' })
+      progress: dom.h('div', { className: 'ct-view' }),
+      exam: dom.h('div', { className: 'ct-view' })
     };
     Object.keys(hosts).forEach(function (k) { shell.content.appendChild(hosts[k]); });
     var currentView = 'sandbox';
@@ -69,6 +70,8 @@ CT.define('app/main', [
       navs.sandbox.setActive(name === 'sandbox');
       navs.challenges.setActive(name === 'challenges' || name === 'challenge');
       navs.progress.setActive(name === 'progress');
+      navs.exam.setActive(name === 'exam');
+      if (name === 'exam') exam.reset();
       if (name === 'progress') progress.render();
       if (name === 'sandbox') sandbox.focus();
       if (name === 'challenge') area.focus();
@@ -98,6 +101,12 @@ CT.define('app/main', [
     var progress = progressView.create(hosts.progress, {
       summary: function () { return actions.progressSummary(persist, env, state.settings.courseDay); }
     });
+    var exam = examView.create(hosts.exam, {
+      available: function () { return env.challenges.filter(function (c) { return c.type === 'quiz' && c.day <= state.settings.courseDay; }).length; },
+      build: function (o) { return examLib.build(env.challenges, { count: o.count, maxDay: state.settings.courseDay, seed: persist.now() % 2147483647 }); },
+      grade: function (e, answers) { return examLib.grade(e, answers); },
+      now: function () { return persist.now(); }
+    });
     function refreshReview() {
       var n = actions.reviewQueue(persist, env, state.settings.courseDay).length;
       navs.review.button.textContent = 'Review (' + n + ')';
@@ -109,6 +118,7 @@ CT.define('app/main', [
       showView('challenges');
     });
     navs.progress = shell.addNav('Progress', function () { showView('progress'); });
+    navs.exam = shell.addNav('Exam', function () { showView('exam'); });
     navs.review = shell.addNav('Review (0)', function () {
       area.showStatus('Due');
       showView('challenges');
@@ -120,6 +130,7 @@ CT.define('app/main', [
     var refreshId = clock.scheduleRepeating(250, function () {
       if (currentView === 'sandbox') sandbox.render();
       else if (currentView === 'challenge') area.tick();
+      else if (currentView === 'exam') exam.tick();
     });
 
     // ---- banners ----
