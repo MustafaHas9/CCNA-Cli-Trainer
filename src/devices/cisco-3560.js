@@ -91,6 +91,7 @@ CT.define('devices/cisco-3560', [], function () {
       '{{errdisable}}',
       '!',
       '{{track}}',
+      '{{qos}}',
       '{{interfaces}}',
       '{{ospf}}',
       'ip classless',

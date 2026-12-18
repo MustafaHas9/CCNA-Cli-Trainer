@@ -14,7 +14,7 @@ CT.define('tests/unit/model-config.test', ['model/config', 'devices/cisco-2911']
         t.deepEqual(tree.interfaces['GigabitEthernet0/0'], {
           shutdown: true, description: null, ip: null, speed: 'auto', duplex: 'auto', cdp: true,
           ospf: { cost: null, priority: 1, hello: null, dead: null, network: null, area: null, pid: null },
-          accessGroup: { in: null, out: null }, nat: null, dhcp: { client: false, helpers: [] }, hsrp: { version: 1, groups: {} }, vrrp: { groups: {} }, glbp: { groups: {} }, ipv6: { enabled: false, addresses: [], autoconfig: false }, ospf3: { pid: null, area: null, cost: null, priority: 1, hello: null, dead: null, network: null }
+          accessGroup: { in: null, out: null }, nat: null, dhcp: { client: false, helpers: [] }, hsrp: { version: 1, groups: {} }, vrrp: { groups: {} }, glbp: { groups: {} }, ipv6: { enabled: false, addresses: [], autoconfig: false }, ospf3: { pid: null, area: null, cost: null, priority: 1, hello: null, dead: null, network: null }, servicePolicy: { input: null, output: null }
         });
         t.equal(tree.interfaces.Vlan1.shutdown, true);
       } },

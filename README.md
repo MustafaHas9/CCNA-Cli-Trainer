@@ -50,6 +50,7 @@ Version 1.0.0. What works today:
 - VRRP and GLBP: group election with state messages, virtual MACs (0000.5e00.01XX and 0007.b400.XXYY), VRRP owner priority 255 / preemption by default / timers / authentication / tracking, GLBP AVG and forwarders with round-robin, weighted and host-dependent load balancing, show vrrp/glbp [brief]. Challenge Day 61.
 - Layer 3 EtherChannel on the 3560: routed Port-channels (no switchport members, channel-group, IP address on the Port-channel, OSPF over it), show etherchannel summary (RU/RD flags), detail and port-channel. Challenge Day 62 (preset l3-channel).
 - Multilayer extras: DHCP server, relay (ip helper-address on SVIs) and client on the 3560, IPv6 (ipv6 unicast-routing, SVI/routed-port addresses, ND) and OSPFv3 on the 3560. NAT stays unavailable (the real 3560 has none). Challenge Day 63.
+- QoS (MQC) on routers and the 3560: class-map (match dscp / ip dscp / precedence / cos / access-group / protocol / input-interface / any), policy-map classes with priority, bandwidth, police, shape, set, queue-limit, random-detect, fair-queue, service-policy input/output, show class-map / policy-map / policy-map interface (counters are zero). Challenge Day 64.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
