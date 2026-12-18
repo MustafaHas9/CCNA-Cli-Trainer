@@ -56,6 +56,7 @@ Version 1.0.0. What works today:
 - Day 67 quizzes: security fundamentals (CIA, threats, malware, social engineering, attacks, AAA/TACACS+/RADIUS, VPNs/IPsec, Layer 2 security, firewalls/IPS, WPA2/WPA3, syslog/SNMP/SSH).
 - Sandbox: SW1 is now a multilayer Catalyst 3560 (SW2 stays a 2960), so ip routing, SVIs with OSPF/HSRP/DHCP/IPv6 and routed EtherChannels can be tried in the free lab. Saved sandbox configs are replayed onto the new model.
 - Multi-area OSPFv3: per-area SPF, ABRs, OI inter-area routes, the ABR line in show ipv6 ospf, area-matched adjacencies. Challenge Day 68.
+- Wireless and WLC (Day 69): 24 quizzes (standards, RF, CAPWAP/split-MAC, AP modes, WLC interfaces and QoS, security, roaming) plus switch-side CLI labs (trunk to a WLC, AP access port, WLC LAG with channel-group mode on). The WLC itself is a GUI product and is not simulated.
 - The sandbox is two switches and two routers: SW2, SW1, R1, R2 in a line, with two cables between the switches.
 - A Packet Tracer–style CLI on a Cisco 2911 router cabled to a Catalyst 2960 switch (Gi0/0 to Fa0/1): `?` help, Tab
   completion, abbreviations, error carets, `--More--` paging, console messages, running vs startup config,
