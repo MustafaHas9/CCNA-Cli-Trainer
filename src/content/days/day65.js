@@ -4,6 +4,10 @@ CT.define('content/days/day65', [], function () {
 
   // q(slug, title, difficulty, tags, blueprint, question, choices, answerIndex, explanation, hint)
   function q(slug, title, difficulty, tags, blueprint, question, choices, answer, explanation, hint) {
+    // rotate the choices by a fixed amount per question so the right answer is not always in the same place
+    var shift = (slug.length + title.length) % choices.length;
+    choices = choices.slice(shift).concat(choices.slice(0, shift));
+    answer = (answer - shift + choices.length) % choices.length;
     return {
       id: 'd65-qiz-' + slug, version: 1, type: 'quiz', day: 65, title: title, difficulty: difficulty, tags: ['quiz'].concat(tags), blueprint: [blueprint],
       lab: { preset: 'r1-only' }, task: question, choices: choices, answer: answer, hints: [hint], explanation: explanation,

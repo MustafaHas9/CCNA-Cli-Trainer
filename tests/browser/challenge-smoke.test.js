@@ -97,15 +97,17 @@ CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage', 'a
           openChallenges(root);
           openCard(root, 'Which layer routes?');
           t.ok(root.querySelector('.ct-challenge .ct-input-sink') === null, 'a quiz has no console');
+          var quiz = ALL.filter(function (c) { return c.title === 'Which layer routes?'; })[0];
+          var wrong = quiz.answer === 0 ? 1 : 0;
           var choices = all(root, '.ct-choice');
           t.equal(choices.length, 4);
-          choices[0].click();
-          t.ok(all(root, '.ct-choice')[0].className.indexOf('ct-choice-wrong') !== -1, 'the wrong choice is marked');
+          choices[wrong].click();
+          t.ok(all(root, '.ct-choice')[wrong].className.indexOf('ct-choice-wrong') !== -1, 'the wrong choice is marked');
           t.ok(root.querySelector('.ct-outcome').textContent.indexOf('Passed') === -1, 'not passed yet');
-          all(root, '.ct-choice')[2].click();
+          all(root, '.ct-choice')[quiz.answer].click();
           var outcome = root.querySelector('.ct-outcome');
           t.ok(outcome.textContent.indexOf('Passed') !== -1, 'passed');
-          t.ok(outcome.textContent.indexOf('Correct answer: C. Layer 3 (Network)') !== -1);
+          t.ok(outcome.textContent.indexOf('Correct answer: ' + String.fromCharCode(65 + quiz.answer) + '. Layer 3 (Network)') !== -1);
           t.ok(all(root, '.ct-choice').every(function (b) { return b.disabled; }), 'choices are locked after the pass');
         });
       } },
