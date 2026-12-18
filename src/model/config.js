@@ -233,6 +233,8 @@ CT.define('model/config', [], function () {
       tree.qos = { classMaps: [], policyMaps: [] };
       // EIGRP (classic): { as, routerId, networks: [{ network, wildcard|null }], passive: [], passiveDefault, nonPassive: [], autoSummary, maxPaths, variance } or null.
       tree.eigrp = null;
+      // BGP: { as, routerId, neighbors: [{ ip, remoteAs, updateSource, nextHopSelf, shutdown, description, multihop }], networks: [{ network, mask }] } or null.
+      tree.bgp = null;
     }
 
     listInterfaceNames(profile).forEach(function (name) {

@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/fhrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/eigrp', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, fhrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, eigrp, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/fhrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/eigrp', 'sim/bgp', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, fhrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, eigrp, bgp, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -82,7 +82,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         var liveRoutes = {};
         var liveNeighbors = {};
         routing.table(lab, derived, id).forEach(function (r) {
-          if (r.code !== 'O' && r.code !== 'D') return;
+          if (r.code !== 'O' && r.code !== 'D' && r.code !== 'B') return;
           var k = r.network + '/' + r.mask + '|' + r.nextHop;
           liveRoutes[k] = true;
           if (routes[k] === undefined) routes[k] = now();
@@ -196,6 +196,24 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           });
         });
       })();
+      // BGP sessions reaching or leaving Established (%BGP-5-ADJCHANGE).
+      (function () {
+        function sessions(d) {
+          var out = {};
+          var table = bgp.compute(lab, d, function (l, dd, id) { return routing.baseTable(l, dd, id); });
+          Object.keys(table).forEach(function (id) { out[id] = {}; table[id].neighbors.forEach(function (n) { if (n.state === 'Established') out[id][n.ip] = n; }); });
+          return out;
+        }
+        var oldB = sessions(prev);
+        var newB = sessions(next);
+        Object.keys(lab.devices).forEach(function (id) {
+          if (id === opts.quiet) return;
+          var before = oldB[id] || {};
+          var after = newB[id] || {};
+          Object.keys(after).forEach(function (k) { if (!before[k]) later(id, syslog.bgpAdjacency(k, true), ADJACENCY_UP_DELAY_MS); });
+          Object.keys(before).forEach(function (k) { if (!after[k]) later(id, syslog.bgpAdjacency(k, false, 'BGP Notification sent'), 0); });
+        });
+      })();
       trackMismatch(next);
       trackLearned(next);
       trackProtocol(next);
@@ -296,7 +314,7 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
           trackLearned(derived);
           var seen = device.runtime.routeSeen;
           return routing.table(lab, derived, id).map(function (r) {
-            if (r.code === 'O' || r.code === 'D') r.age = now() - seen[r.network + '/' + r.mask + '|' + r.nextHop];
+            if (r.code === 'O' || r.code === 'D' || r.code === 'B') r.age = now() - seen[r.network + '/' + r.mask + '|' + r.nextHop];
             return r;
           });
         },
@@ -320,6 +338,20 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
             live[k] = true;
             if (seen[k] === undefined) seen[k] = now();
             n.upFor = now() - seen[k];
+          });
+          Object.keys(seen).forEach(function (k) { if (!live[k]) delete seen[k]; });
+          return { info: info, now: now() };
+        },
+        // This router's BGP view (sim/bgp.js): neighbours get an uptime.
+        bgp: function () {
+          var info = bgp.compute(lab, derive.deriveLab(lab), function (l, dd, i) { return routing.baseTable(l, dd, i); })[id] || null;
+          var seen = device.runtime.bgpSeen || (device.runtime.bgpSeen = {});
+          var live = {};
+          if (info) info.neighbors.forEach(function (n) {
+            if (n.state !== 'Established') return;
+            live[n.ip] = true;
+            if (seen[n.ip] === undefined) seen[n.ip] = now();
+            n.upFor = now() - seen[n.ip];
           });
           Object.keys(seen).forEach(function (k) { if (!live[k]) delete seen[k]; });
           return { info: info, now: now() };

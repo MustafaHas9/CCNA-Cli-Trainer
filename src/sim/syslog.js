@@ -35,5 +35,6 @@ CT.define('sim/syslog', [], function () {
   function eigrpAdjacency(as, address, ifcName, up, reason) {
     return '%DUAL-5-NBRCHANGE: EIGRP-IPv4 ' + as + ': Neighbor ' + address + ' (' + ifcName + ') is ' + (up ? 'up' : 'down') + ': ' + reason;
   }
-  return { eigrpAdjacency: eigrpAdjacency, ospfAdjacency: ospfAdjacency, ospfv3Adjacency: ospfv3Adjacency, nativeMismatch: nativeMismatch, linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
+  function bgpAdjacency(address, up, reason) { return '%BGP-5-ADJCHANGE: neighbor ' + address + ' ' + (up ? 'Up' : 'Down ' + reason); }
+  return { bgpAdjacency: bgpAdjacency, eigrpAdjacency: eigrpAdjacency, ospfAdjacency: ospfAdjacency, ospfv3Adjacency: ospfv3Adjacency, nativeMismatch: nativeMismatch, linkChanged: linkChanged, linkUpdown: linkUpdown, lineproto: lineproto, duplexMismatch: duplexMismatch };
 });

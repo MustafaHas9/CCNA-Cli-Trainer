@@ -1,5 +1,5 @@
 // src/sim/routing.js — a router's routing table (connected, local, static) and longest-prefix lookup. [P4-01]
-CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'sim/eigrp', 'util/ip'], function (l2, ospf, eigrp, ip) {
+CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'sim/eigrp', 'sim/bgp', 'util/ip'], function (l2, ospf, eigrp, bgp, ip) {
   'use strict';
 
   function prefixLen(mask) { return ip.maskToPrefix(mask); }
@@ -23,7 +23,7 @@ CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'sim/eigrp', 'util/ip'], 
   // A static route is installed only while its exit interface is up, or its next hop is covered by another
   // installed route (a connected one, or a static that itself resolved: recursive lookup). The default route is
   // never used to resolve a next hop. Among statics for one prefix the lowest administrative distance wins.
-  function table(lab, derived, deviceId) {
+  function baseTable(lab, derived, deviceId) {
     var device = lab.devices[deviceId];
     var routes = [];
     var upIfaces = {};
@@ -95,6 +95,21 @@ CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'sim/eigrp', 'util/ip'], 
       });
     }
 
+    return routes;
+  }
+
+  // Everything above plus BGP (distance 20 for eBGP, 200 for iBGP): the table packets are forwarded by.
+  function table(lab, derived, deviceId) {
+    var routes = baseTable(lab, derived, deviceId);
+    var learned = (lab.devices[deviceId].running.bgp) ? bgp.compute(lab, derived, baseTable)[deviceId] : null;
+    if (learned) {
+      learned.routes.forEach(function (o) {
+        var rivals = routes.filter(function (r) { return r.network === o.network && r.mask === o.mask; });
+        if (rivals.some(function (r) { return r.code === 'C' || r.ad <= o.ad; })) return;
+        routes = routes.filter(function (r) { return rivals.indexOf(r) === -1; });
+        routes.push({ code: 'B', network: o.network, mask: o.mask, iface: null, nextHop: o.nextHop, ad: o.ad, metric: o.metric });
+      });
+    }
     return routes.sort(function (a, b) {
       return (ip.parse(a.network) - ip.parse(b.network)) || (prefixLen(a.mask) - prefixLen(b.mask));
     });
@@ -113,5 +128,5 @@ CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'sim/eigrp', 'util/ip'], 
     return null;
   }
 
-  return { table: table, lookup: lookup, resolve: resolve };
+  return { table: table, baseTable: baseTable, lookup: lookup, resolve: resolve };
 });
