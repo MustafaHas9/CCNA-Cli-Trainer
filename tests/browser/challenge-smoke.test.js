@@ -92,6 +92,23 @@ CT.define('tests/browser/challenge-smoke.test', ['app/main', 'store/storage', 'a
         });
       } },
 
+      { name: 'a quiz: a wrong choice is marked and counted, the right choice passes and shows the explanation (no console)', run: function (t) {
+        withApp(function (root) {
+          openChallenges(root);
+          openCard(root, 'Which layer routes?');
+          t.ok(root.querySelector('.ct-challenge .ct-input-sink') === null, 'a quiz has no console');
+          var choices = all(root, '.ct-choice');
+          t.equal(choices.length, 4);
+          choices[0].click();
+          t.ok(all(root, '.ct-choice')[0].className.indexOf('ct-choice-wrong') !== -1, 'the wrong choice is marked');
+          t.ok(root.querySelector('.ct-outcome').textContent.indexOf('Passed') === -1, 'not passed yet');
+          all(root, '.ct-choice')[2].click();
+          var outcome = root.querySelector('.ct-outcome');
+          t.ok(outcome.textContent.indexOf('Passed') !== -1, 'passed');
+          t.ok(outcome.textContent.indexOf('Correct answer: C. Layer 3 (Network)') !== -1);
+          t.ok(all(root, '.ct-choice').every(function (b) { return b.disabled; }), 'choices are locked after the pass');
+        });
+      } },
       { name: 'Give up shows the solution and no stars; Back returns to the list with the status unchanged', run: function (t) {
         withApp(function (root) {
           openChallenges(root);

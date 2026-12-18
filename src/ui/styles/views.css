@@ -73,6 +73,10 @@
 .ct-filter select {
   background: #3c3c3c; color: #e6e6e6; border: 1px solid #5a5a5a; border-radius: 3px; padding: 3px 6px; font-family: inherit;
 }
+.ct-choices { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.ct-choice { text-align: left; }
+.ct-choice-right { border-color: #4caf50; }
+.ct-choice-wrong { border-color: #e5534b; }
 .ct-cards { display: flex; flex-direction: column; gap: 6px; }
 .ct-card {
   display: flex; align-items: center; gap: 10px; text-align: left; width: 100%;

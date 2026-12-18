@@ -35,6 +35,7 @@ CT.define('app/challenge-area', [
         opts.showView('challenges');
       },
       onCheck: function () { controller.check(); },
+      onAnswer: function (i) { controller.answer(i); },
       onHint: function () { controller.hint(); },
       onGiveUp: function () { controller.giveUp(); },
       onReset: function () { controller.reset(); },

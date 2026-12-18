@@ -2,7 +2,7 @@
 CT.define('ui/views/challenge-view', ['ui/dom', 'ui/views/sandbox-view'], function (dom, sandboxView) {
   'use strict';
 
-  var TYPE_LABELS = { config: 'Config', troubleshoot: 'Troubleshoot', recall: 'Recall' };
+  var TYPE_LABELS = { config: 'Config', troubleshoot: 'Troubleshoot', recall: 'Recall', quiz: 'Quiz' };
 
   function stars(n) {
     var out = '';
@@ -41,8 +41,9 @@ CT.define('ui/views/challenge-view', ['ui/dom', 'ui/views/sandbox-view'], functi
     var resultsEl = dom.h('ul', { className: 'ct-results' });
     var outcomeEl = dom.h('div', { className: 'ct-outcome' });
     var labHost = dom.h('div', { className: 'ct-challenge-lab' });
+    var choicesEl = dom.h('div', { className: 'ct-choices' });
 
-    [head, taskEl, actions, hintsEl, resultsEl, outcomeEl, labHost].forEach(function (el) { root.appendChild(el); });
+    [head, taskEl, choicesEl, actions, hintsEl, resultsEl, outcomeEl, labHost].forEach(function (el) { root.appendChild(el); });
 
     back.addEventListener('click', function () { deps.onBack(); });
     checkBtn.addEventListener('click', function () { deps.onCheck(); render(); });
@@ -51,8 +52,9 @@ CT.define('ui/views/challenge-view', ['ui/dom', 'ui/views/sandbox-view'], functi
     giveUpBtn.addEventListener('click', function () { deps.onGiveUp(); render(); });
 
     function mountLab() {
-      if (lab) lab.destroy();
+      if (lab) { lab.destroy(); lab = null; }
       dom.clear(labHost);
+      if (shown && shown.challenge.type === 'quiz') return; // a quiz has no console
       lab = sandboxView.mount(
         { content: labHost, overlayHost: deps.overlayHost, setAbortVisible: deps.setAbortVisible, onAbort: function (fn) { abortHandler = fn; } },
         Object.assign({ showResets: false }, deps.labOpts(shown))
@@ -67,6 +69,7 @@ CT.define('ui/views/challenge-view', ['ui/dom', 'ui/views/sandbox-view'], functi
       outcomeEl.appendChild(dom.h('h3', { className: passed ? 'ct-pass' : 'ct-gaveup' },
         passed ? 'Passed  ' + stars(a.stars) : 'Gave up  ' + stars(0)));
       outcomeEl.appendChild(dom.h('p', null, shown.challenge.explanation));
+      if (shown.challenge.type === 'quiz') outcomeEl.appendChild(dom.h('p', { className: 'ct-quiz-answer' }, 'Correct answer: ' + String.fromCharCode(65 + shown.challenge.answer) + '. ' + shown.challenge.choices[shown.challenge.answer]));
       if (shown.solution) {
         outcomeEl.appendChild(dom.h('h4', null, 'Solution'));
         Object.keys(shown.solution).forEach(function (role) {
@@ -90,7 +93,18 @@ CT.define('ui/views/challenge-view', ['ui/dom', 'ui/views/sandbox-view'], functi
 
       hintBtn.textContent = 'Hint (' + a.hintsUsed + '/' + c.hints.length + ')';
       hintBtn.disabled = done || a.hintsUsed >= c.hints.length;
-      checkBtn.hidden = c.type === 'recall';
+      var quiz = c.type === 'quiz';
+      checkBtn.hidden = c.type === 'recall' || quiz;
+      resetBtn.hidden = quiz;
+      dom.clear(choicesEl);
+      if (quiz) {
+        c.choices.forEach(function (text, i) {
+          var b = dom.h('button', { className: 'ct-btn ct-choice' + (shown.selected === i && i !== c.answer ? ' ct-choice-wrong' : '') + (done && i === c.answer ? ' ct-choice-right' : ''), type: 'button' }, String.fromCharCode(65 + i) + '. ' + text);
+          b.disabled = done;
+          b.addEventListener('click', function () { deps.onAnswer(i); render(); });
+          choicesEl.appendChild(b);
+        });
+      }
       checkBtn.disabled = done;
       resetBtn.disabled = done;
       giveUpBtn.disabled = done;
@@ -116,7 +130,7 @@ CT.define('ui/views/challenge-view', ['ui/dom', 'ui/views/sandbox-view'], functi
       shown = state;
       mountLab();
       render();
-      lab.focus();
+      if (lab) lab.focus();
     }
 
     function abort() { if (abortHandler) abortHandler(); }

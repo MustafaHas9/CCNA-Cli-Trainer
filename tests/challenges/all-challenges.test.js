@@ -67,6 +67,23 @@ CT.define('tests/challenges/all-challenges.test', [
       t.deepEqual(schema.validate(c, env), [], c.id + ' failed validation');
     } });
 
+    if (c.type === 'quiz') {
+      cases.push({ name: c.id + ': the right choice passes, every other choice and no answer fail', run: function (t) {
+        var check = c.checks[0];
+        c.choices.forEach(function (text, i) {
+          var r = evaluate({ selectedChoice: function () { return i; } }, check);
+          t.equal(r.pass, i === c.answer, c.id + ': choice ' + i + (i === c.answer ? ' should pass' : ' should fail'));
+        });
+        t.ok(!evaluate({ selectedChoice: function () { return null; } }, check).pass, c.id + ': unanswered must fail');
+        t.equal(check.choice, c.answer, c.id + ': the check must name the answer index');
+      } });
+      cases.push({ name: c.id + ': has a hint, an explanation and distinct choices', run: function (t) {
+        t.ok(c.hints.length >= 1 && c.explanation.length > 20, c.id + ' needs a hint and a real explanation');
+        t.equal(c.choices.filter(function (x, i) { return c.choices.indexOf(x) === i; }).length, c.choices.length, c.id + ': duplicate choices');
+      } });
+      return;
+    }
+
     cases.push({ name: c.id + ': setup replays cleanly and the checks resolve', run: function (t) {
       var h = open(c);
       var view = h.view();

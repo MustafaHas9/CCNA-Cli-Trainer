@@ -18,7 +18,8 @@ CT.define('app/challenge-controller', [
       var view = viewLib.create({
         lab: inst.lab, registry: opts.env.registry, deviceId: inst.deviceId,
         facade: function (role) { return runtime.byRole(role).parts.lab; },
-        modeOf: function (role) { return runtime.byRole(role).session.currentModeId(); }
+        modeOf: function (role) { return runtime.byRole(role).session.currentModeId(); },
+        selected: function () { return current ? current.selected : null; }
       });
       return { inst: inst, runtime: runtime, view: view };
     }
@@ -49,13 +50,13 @@ CT.define('app/challenge-controller', [
       var parts = build(challenge);
       current = {
         challenge: challenge, attempt: engine.start(challenge, opts.now()), runtime: parts.runtime, view: parts.view, lab: parts.inst.lab,
-        lastCheck: null, hints: [], solution: null
+        lastCheck: null, hints: [], solution: null, selected: null
       };
       return current;
     }
 
     function revealSolutionIfDone() {
-      if (current.attempt.outcome === 'pass' || current.attempt.outcome === 'gave-up') current.solution = current.challenge.solution;
+      if (current.attempt.outcome === 'pass' || current.attempt.outcome === 'gave-up') current.solution = current.challenge.type === 'quiz' ? null : current.challenge.solution;
     }
 
     function check() {
@@ -77,6 +78,13 @@ CT.define('app/challenge-controller', [
       engine.giveUp(current.attempt, opts.now(), commandTotals());
       revealSolutionIfDone();
       ended();
+    }
+
+    // A quiz answer: pick it and mark it straight away.
+    function answer(index) {
+      if (!current || current.attempt.outcome || current.challenge.type !== 'quiz') return null;
+      current.selected = index;
+      return check();
     }
 
     // Same attempt, fresh lab.
@@ -101,7 +109,7 @@ CT.define('app/challenge-controller', [
       }
     }
 
-    return { start: start, check: check, hint: hint, giveUp: giveUp, reset: reset, poll: poll, leave: leave, current: function () { return current; } };
+    return { start: start, answer: answer, check: check, hint: hint, giveUp: giveUp, reset: reset, poll: poll, leave: leave, current: function () { return current; } };
   }
 
   return { create: create };

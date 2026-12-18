@@ -85,7 +85,7 @@ CT.define('tests/unit/challenge-schema.test', [
       { name: 'the basic fields each have a clear message', run: function (t) {
         var c = example();
         c.id = 'Bad Id';
-        c.type = 'quiz';
+        c.type = 'bogus';
         c.difficulty = 5;
         c.hints = [];
         c.solution = { R1: 'enable' };

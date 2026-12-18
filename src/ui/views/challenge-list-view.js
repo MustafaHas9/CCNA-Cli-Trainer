@@ -2,7 +2,7 @@
 CT.define('ui/views/challenge-list-view', ['ui/dom'], function (dom) {
   'use strict';
 
-  var TYPE_LABELS = { config: 'Config', troubleshoot: 'Troubleshoot', recall: 'Recall' };
+  var TYPE_LABELS = { config: 'Config', troubleshoot: 'Troubleshoot', recall: 'Recall', quiz: 'Quiz' };
   var STATUSES = ['New', 'Due', 'Passed', 'Mastered'];
 
   function stars(n) {

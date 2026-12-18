@@ -2,7 +2,7 @@
 CT.define('challenge/schema', ['util/ip'], function (ip) {
   'use strict';
 
-  var TYPES = ['config', 'troubleshoot', 'recall'];
+  var TYPES = ['config', 'troubleshoot', 'recall', 'quiz'];
   var MODES = ['user-exec', 'priv-exec', 'global-config', 'config-if', 'config-line'];
   var ID_RE = /^d\d{2}-[a-z]{3}-[a-z0-9-]+$/;
   var LOGICAL = { all: true, any: true, not: true };
@@ -102,9 +102,13 @@ CT.define('challenge/schema', ['util/ip'], function (ip) {
       ch.checks.forEach(function (c, i) { validateCheck(c, 'checks[' + i + ']', env, roles, errors); });
     }
 
-    if (!ch.solution || typeof ch.solution !== 'object') {
+    if (ch.type === 'quiz') {
+      if (!Array.isArray(ch.choices) || ch.choices.length < 2 || !ch.choices.every(isString)) errors.push('choices: a quiz needs at least two answer choices');
+      else if (!(ch.answer >= 0 && ch.answer % 1 === 0 && ch.answer < ch.choices.length)) errors.push('answer: must be the index of one of the choices');
+    } else if (!ch.solution || typeof ch.solution !== 'object') {
       errors.push('solution: missing');
-    } else {
+    }
+    if (ch.type !== 'quiz' && ch.solution && typeof ch.solution === 'object') {
       Object.keys(ch.solution).forEach(function (role) {
         if (roles.length && roles.indexOf(role) === -1) errors.push('solution.' + role + ': role not in preset ' + (lab && lab.preset));
         else if (!isStringList(ch.solution[role])) errors.push('solution.' + role + ': expected a list of lines to type');
