@@ -23,6 +23,14 @@ CT.define('tests/transcripts/phase4/polish.test', ['tests/lib/harness'], functio
         t.ok(/Console logging: level debugging, [1-9]\d* messages logged/.test(s), s);
         t.ok(/Log Buffer \(8192 bytes\):/.test(s), s);
         t.ok(/\*[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d\.\d{3}: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0\/0, changed state to up/.test(s), s);
+      } },
+      { name: 'show ip route <address> describes the longest match, and says so when nothing matches', run: function (t) {
+        var h = harness.create({ preset: 'ospf-triangle' });
+        h.open('R1'); h.type('R1', 'enable\nterminal length 0\nconf t\nint lo5\nip address 10.0.0.1 255.255.255.0\nend\n');
+        var r = last(h, 'R1', 'show ip route 10.0.0.77');
+        t.ok(r.indexOf('Routing entry for 10.0.0.0/24') !== -1 && r.indexOf('Known via "connected", distance 0, metric 0 (connected, via interface)') !== -1 && r.indexOf('* directly connected, via Loopback5') !== -1, r);
+        t.ok(last(h, 'R1', 'show ip route 172.16.0.1').indexOf('% Network not in table') !== -1);
+        t.ok(last(h, 'R1', 'show ip route 10.0.0.0 255.255.255.0').indexOf('Routing entry for 10.0.0.0/24') !== -1);
       } }
     ]
   };

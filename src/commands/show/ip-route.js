@@ -108,7 +108,45 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
     return out;
   }
 
-  return {
+  // "show ip route <address> [<mask>]": the longest matching route (or the exact prefix when a mask is given), described the way IOS does.
+  function detail(ctx) {
+    var all = ctx.lab.routeTable();
+    var target = ctx.args.addr;
+    var best = null;
+    all.forEach(function (r) {
+      if (ctx.args.mask) { if (r.network === ip.network(target, ctx.args.mask) && r.mask === ctx.args.mask) best = best || r; return; }
+      if (ip.network(target, r.mask) !== r.network) return;
+      if (!best || ip.maskToPrefix(r.mask) > ip.maskToPrefix(best.mask)) best = r;
+    });
+    if (!best) { ctx.out.print('% Network not in table'); return; }
+    var same = all.filter(function (r) { return r.network === best.network && r.mask === best.mask && r.code === best.code; });
+    var head = 'Routing entry for ' + best.network + '/' + ip.maskToPrefix(best.mask);
+    var lines = [head];
+    var proto = best.code;
+    var known;
+    if (proto === 'C' || proto === 'L') known = '  Known via "connected", distance 0, metric 0 (connected, via interface)';
+    else if (proto === 'S') known = '  Known via "static", distance ' + best.ad + ', metric 0' + (best.mask === '0.0.0.0' ? ' (default)' : '');
+    else if (proto === 'O') known = '  Known via "ospf ' + (ctx.lab.ospf().info ? ctx.lab.ospf().info.pid : 1) + '", distance ' + best.ad + ', metric ' + best.metric + ', type ' + (best.ext ? (best.ext === 'E1' ? 'extern 1' : 'extern 2') : best.ia ? 'inter area' : 'intra area');
+    else if (proto === 'D') known = '  Known via "eigrp ' + (ctx.config.eigrp ? ctx.config.eigrp.as : 1) + '", distance ' + best.ad + ', metric ' + best.metric + ', type internal';
+    else known = '  Known via "bgp ' + (ctx.config.bgp ? ctx.config.bgp.as : 1) + '", distance ' + best.ad + ', metric ' + best.metric + ', type external';
+    lines.push(known);
+    if (proto === 'O') lines.push('  Redistributing via ospf ' + (ctx.lab.ospf().info ? ctx.lab.ospf().info.pid : 1));
+    if (proto === 'D') lines.push('  Redistributing via eigrp ' + (ctx.config.eigrp ? ctx.config.eigrp.as : 1));
+    var first = same[0];
+    if (first.nextHop && proto !== 'S') lines.push('  Last update from ' + first.nextHop + (first.iface ? ' on ' + first.iface : '') + ', ' + clock(first.age || 0) + ' ago');
+    lines.push('  Routing Descriptor Blocks:');
+    same.forEach(function (r, i) {
+      var mark = i === 0 ? '  * ' : '    ';
+      if (!r.nextHop) lines.push(mark + 'directly connected, via ' + r.iface);
+      else if (r.code === 'S') lines.push(mark + r.nextHop);
+      else lines.push(mark + r.nextHop + ', from ' + r.nextHop + ', ' + clock(r.age || 0) + ' ago' + (r.iface ? ', via ' + r.iface : ''));
+      lines.push('      Route metric is ' + (r.metric || 0) + ', traffic share count is 1');
+    });
+    lines.push('');
+    ctx.out.lines(lines);
+  }
+
+  return [{
     id: 'show.ip.route',
     modes: ['user-exec', 'priv-exec'],
     altScope: { route: { deviceKinds: ['router'] } },
@@ -126,5 +164,13 @@ CT.define('commands/show/ip-route', ['util/ip'], function (ip) {
       }
       ctx.out.lines(lines);
     }
-  };
+  }, {
+    id: 'show.ip.route.detail',
+    modes: ['user-exec', 'priv-exec'],
+    altScope: { route: { deviceKinds: ['router'] } },
+    syntax: 'show ip route <ipv4:addr> [<ipv4:mask>]',
+    pipe: true,
+    help: { ip: 'IP information', route: 'IP routing table', '<ipv4:addr>': 'Network to display information about', '<ipv4:mask>': 'Network mask' },
+    run: detail
+  }];
 });
