@@ -35,12 +35,13 @@ CT.define('commands/show/management', ['util/text', 'util/hash', 'util/time'], f
 
   function logging(ctx) {
     var l = ctx.config.logging;
+    var log = ctx.device.runtime.syslog || { count: 0, lines: [] };
     function level(v) { return v === 'none' ? 'disabled' : 'level ' + (v || 'debugging'); }
     var out = ['Syslog logging: enabled (0 messages dropped, 0 messages rate-limited, 0 flushes, 0 overruns, xml disabled, filtering disabled)', '',
       'No Active Message Discriminator.', '', 'No Inactive Message Discriminator.', '',
-      '    Console logging: ' + level(l.console) + ', 0 messages logged, xml disabled,', '                     filtering disabled',
+      '    Console logging: ' + level(l.console) + ', ' + log.count + ' messages logged, xml disabled,', '                     filtering disabled',
       '    Monitor logging: ' + level(l.monitor) + ', 0 messages logged, xml disabled,', '                     filtering disabled',
-      '    Buffer logging:  ' + (l.buffered === null ? 'disabled' : 'level debugging, 0 messages logged, xml disabled,'), ];
+      '    Buffer logging:  ' + (l.buffered === null ? 'disabled' : 'level debugging, ' + log.lines.length + ' messages logged, xml disabled,'), ];
     if (l.buffered !== null) out.push('                     filtering disabled');
     out.push('    Exception Logging: size (4096 bytes)', '    Count and timestamp logging messages: disabled', '    Persistent logging: disabled', '', 'No active filter modules.', '',
       '    Trap logging: level ' + (l.trap || 'informational') + ', 0 message lines logged');
@@ -48,7 +49,7 @@ CT.define('commands/show/management', ['util/text', 'util/hash', 'util/time'], f
       out.push('        Logging to ' + h + '  (udp port 514, audit disabled,', '              link up),', '              0 message lines logged,', '              0 message lines rate-limited,',
         '              0 message lines dropped-by-MD,', '              xml disabled, sequence number disabled', '              filtering disabled');
     });
-    if (l.buffered !== null) out.push('', 'Log Buffer (' + l.buffered + ' bytes):', '');
+    if (l.buffered !== null) { out.push('', 'Log Buffer (' + l.buffered + ' bytes):', ''); log.lines.forEach(function (x) { out.push(x); }); }
     ctx.out.lines(out);
   }
 

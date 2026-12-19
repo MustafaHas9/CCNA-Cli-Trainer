@@ -1,0 +1,29 @@
+// tests/transcripts/phase4/polish.test.js - fixes found by exploratory testing: /32 routes, the syslog buffer. [P4-36]
+CT.define('tests/transcripts/phase4/polish.test', ['tests/lib/harness'], function (harness) {
+  'use strict';
+
+  function last(h, role, command) { h.type(role, command + '\n'); h.advance(500); return h.screen(role).split('#' + command).pop(); }
+
+  return {
+    suite: 'phase4-polish',
+    env: 'any',
+    cases: [
+      { name: 'a /32 loopback shows one C route and no L route', run: function (t) {
+        var h = harness.create({ preset: 'r1-only' });
+        h.open('R1'); h.type('R1', 'enable\nterminal length 0\nconf t\nint lo0\nip address 1.1.1.1 255.255.255.255\nend\n');
+        var r = last(h, 'R1', 'show ip route');
+        t.ok(r.indexOf('C        1.1.1.1 is directly connected, Loopback0') !== -1, r);
+        t.ok(r.indexOf('L        1.1.1.1') === -1, r);
+      } },
+      { name: 'show logging counts console messages and lists them once buffered logging is on', run: function (t) {
+        var h = harness.create({ preset: 'r1-sw1' });
+        h.open('R1'); h.type('R1', 'enable\nterminal length 0\nconf t\nlogging buffered 8192\nint g0/0\nno shut\nend\n');
+        h.advance(60000);
+        var s = last(h, 'R1', 'show logging');
+        t.ok(/Console logging: level debugging, [1-9]\d* messages logged/.test(s), s);
+        t.ok(/Log Buffer \(8192 bytes\):/.test(s), s);
+        t.ok(/\*[A-Z][a-z]{2} [ \d]\d \d\d:\d\d:\d\d\.\d{3}: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0\/0, changed state to up/.test(s), s);
+      } }
+    ]
+  };
+});

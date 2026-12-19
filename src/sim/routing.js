@@ -29,7 +29,8 @@ CT.define('sim/routing', ['sim/l2-domain', 'sim/ospf', 'sim/eigrp', 'sim/bgp', '
     var upIfaces = {};
     l2.l3Ifaces(lab, derived, deviceId).forEach(function (e) {
       routes.push({ code: 'C', network: ip.network(e.ip, e.mask), mask: e.mask, iface: e.iface, nextHop: null, ad: 0 });
-      routes.push({ code: 'L', network: e.ip, mask: '255.255.255.255', iface: e.iface, nextHop: null, ad: 0 });
+      // A /32 interface address is its own connected route; IOS then installs no separate local route.
+      if (e.mask !== '255.255.255.255') routes.push({ code: 'L', network: e.ip, mask: '255.255.255.255', iface: e.iface, nextHop: null, ad: 0 });
     });
     Object.keys(derived[deviceId]).forEach(function (name) {
       var st = derived[deviceId][name];

@@ -35,6 +35,13 @@ CT.define('util/time', [], function () {
     return '*' + hh + ':' + mm + ':' + ss + '.' + mmm + ' UTC ' + dow + ' ' + mon + ' ' + day + ' ' + year;
   }
 
+  // "*Mar  1 00:05:12.123", the stamp in front of each line of the syslog buffer.
+  function logStamp(ms) {
+    var d = new Date(EPOCH_MS + ms);
+    var day = d.getUTCDate();
+    return '*' + MONTHS[d.getUTCMonth()] + ' ' + (day < 10 ? ' ' : '') + day + ' ' + pad2(d.getUTCHours()) + ':' + pad2(d.getUTCMinutes()) + ':' + pad2(d.getUTCSeconds()) + '.' + pad3(d.getUTCMilliseconds());
+  }
+
   // "2026-10-14 21:05" in UTC, for history tables.
   function stamp(ms) {
     var d = new Date(ms);
@@ -48,5 +55,5 @@ CT.define('util/time', [], function () {
     return MONTHS[d.getUTCMonth()] + ' ' + pad2(d.getUTCDate()) + ' ' + d.getUTCFullYear() + ' ' + pad2(h % 12 === 0 ? 12 : h % 12) + ':' + pad2(d.getUTCMinutes()) + (h < 12 ? ' AM' : ' PM');
   }
 
-  return { uptime: uptime, ptClock: ptClock, stamp: stamp, dhcpStamp: dhcpStamp };
+  return { uptime: uptime, ptClock: ptClock, logStamp: logStamp, stamp: stamp, dhcpStamp: dhcpStamp };
 });

@@ -2,8 +2,8 @@
 CT.define('engine/session', [
   'engine/tokenizer', 'engine/matcher', 'engine/help', 'engine/complete',
   'engine/errors', 'engine/line-editor', 'engine/history', 'engine/jobs', 'engine/context',
-  'engine/pager', 'engine/pipe', 'engine/running-config', 'util/hash', 'model/config', 'model/aaa'
-], function (tokenizer, matcher, help, complete, errors, editorLib, historyLib, jobs, context, pager, pipeLib, runningConfig, hash, modelConfig, aaaModel) {
+  'engine/pager', 'engine/pipe', 'engine/running-config', 'util/hash', 'model/config', 'model/aaa', 'util/time'
+], function (tokenizer, matcher, help, complete, errors, editorLib, historyLib, jobs, context, pager, pipeLib, runningConfig, hash, modelConfig, aaaModel, timeUtil) {
   'use strict';
 
   // opts: { device, registry: {roots, modes, paramTypes, specsById}, clock, deviceKind, hooks, lab }
@@ -84,7 +84,18 @@ CT.define('engine/session', [
     }
     function exitModeFn() { if (state.configStack.length) state.configStack.pop(); }
     function endConfigFn() { state.configStack = []; }
-    function logMessage(text) { state.pendingMessages.push(text); }
+    // Every console message is counted, and kept (with a time stamp) while "logging buffered" is on.
+    function record(text) {
+      if (!device.runtime) return;
+      var log = device.runtime.syslog || (device.runtime.syslog = { count: 0, lines: [] });
+      log.count++;
+      var buffered = device.running && device.running.logging && device.running.logging.buffered;
+      if (buffered !== null && buffered !== undefined) {
+        log.lines.push(timeUtil.logStamp(clock.now()) + ': ' + text);
+        if (log.lines.length > 200) log.lines.shift();
+      }
+    }
+    function logMessage(text) { record(text); state.pendingMessages.push(text); }
 
     function applyFallback(targetModeId) {
       while (state.configStack.length && state.configStack[state.configStack.length - 1].modeId !== targetModeId) {
@@ -148,6 +159,7 @@ CT.define('engine/session', [
     // A console message from outside this session's own command (a peer's link change, a finished boot).
     // Busy sessions (paging, a prompt awaiting an answer, a running job) hold it until that ends.
     function deliver(text) {
+      record(text);
       if (state.pendingReturn) { write('\n' + text + '\n'); return; }
       if (state.paging || state.awaiting || (state.activeJob && state.activeJob.active())) {
         state.pendingMessages.push(text);
