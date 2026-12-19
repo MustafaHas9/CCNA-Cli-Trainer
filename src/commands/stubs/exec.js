@@ -62,10 +62,6 @@ CT.define('commands/stubs/exec', [], function () {
   // "disable" at user EXEC, already unprivileged, is not a tested path).
   specs.push({ id: 'stub.exec.disable-help', helpOnly: true, modes: ['user-exec'], help: { disable: 'Turn off privileged commands' } });
 
-  // Likewise "enable" is only registered for user-exec (commands/exec/enable.js); PT's priv-exec
-  // "?" lists it too (it still prompts for a secret/password to raise the privilege level further
-  // in real IOS), so give it a help-only entry there as well.
-  specs.push({ id: 'stub.exec.enable-help', helpOnly: true, modes: ['priv-exec'], help: { enable: 'Turn on privileged commands' } });
 
   // "<1-99>": a bare session number resumes a suspended connection.
   specs.push({

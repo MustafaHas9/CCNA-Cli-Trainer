@@ -11,10 +11,11 @@ CT.define('commands/exec/enable', ['util/hash', 'model/aaa'], function (hash, aa
 
   return {
     id: 'exec.enable',
-    modes: ['user-exec'],
+    modes: ['user-exec', 'priv-exec'],
     syntax: 'enable',
     help: { enable: 'Turn on privileged commands' },
     run: function* (ctx) {
+      if (ctx.mode === 'priv-exec') return; // already privileged: IOS accepts the command and does nothing
       var enable = ctx.config.enable;
       var methods = aaaModel.enableMethods(ctx.config);
       if (methods) {

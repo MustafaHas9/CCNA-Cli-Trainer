@@ -31,7 +31,13 @@ CT.define('tests/transcripts/phase4/polish.test', ['tests/lib/harness'], functio
         t.ok(r.indexOf('Routing entry for 10.0.0.0/24') !== -1 && r.indexOf('Known via "connected", distance 0, metric 0 (connected, via interface)') !== -1 && r.indexOf('* directly connected, via Loopback5') !== -1, r);
         t.ok(last(h, 'R1', 'show ip route 172.16.0.1').indexOf('% Network not in table') !== -1);
         t.ok(last(h, 'R1', 'show ip route 10.0.0.0 255.255.255.0').indexOf('Routing entry for 10.0.0.0/24') !== -1);
-      } }
-    ]
+      } },
+      { name: 'enable at the privileged prompt is accepted and does nothing', run: function (t) {
+        var h = harness.create({ preset: 'r1-only' });
+        h.open('R1'); h.type('R1', 'enable\n');
+        var r = last(h, 'R1', 'enable');
+        t.ok(r.indexOf('%') === -1, r);
+        t.ok(/R1#\s*$|Router#\s*$/.test(r), r);
+      } }    ]
   };
 });
