@@ -9,6 +9,7 @@ CT.define('ui/dialogs/settings-dialog', ['ui/dom', 'ui/appearance'], function (d
     { key: 'iconColor', label: 'Device icon colour', type: 'select' },
     { key: 'showPortLabels', label: 'Show port names on the diagram', type: 'checkbox' },
     { key: 'showLinkLights', label: 'Show link lights on the diagram', type: 'checkbox' },
+    { key: 'varyLabs', label: 'New addresses, VLANs and ports each time a lab is started', type: 'checkbox', section: 'Labs' },
     { key: 'realisticDelays', label: 'Realistic delays (e.g. DNS "Translating..." waits)', type: 'checkbox', section: 'Behaviour' },
     { key: 'honorExecTimeout', label: 'Honor exec-timeout (log out after idle time)', type: 'checkbox' },
     { key: 'confirmBeforeClose', label: 'Ask before closing the tab (Ctrl+W cannot be intercepted)', type: 'checkbox' },

@@ -25,7 +25,7 @@ CT.define('store/schema', ['util/hash'], function (hash) {
       courseDay: 99, realisticDelays: false, honorExecTimeout: true, confirmBeforeClose: true,
       theme: 'system', fontSize: 14, backupReminderDays: 7, terminalLength: 24, historySize: 10,
       terminalTheme: 'light', terminalFontSize: 'auto', canvasBackground: 'white', iconColor: 'blue',
-      showPortLabels: true, showLinkLights: true
+      showPortLabels: true, showLinkLights: true, varyLabs: true
     };
   }
 

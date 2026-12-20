@@ -1,11 +1,11 @@
 // src/app/main.js — composition root: single-router sandbox with saved state (ARCHITECTURE §4.1, §7). [P1-01, P1-14, P1-15]
 CT.define('app/main', [
-  'app/lab-catalog', 'app/lab-progress', 'ui/views/labs-view', 'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
+  'app/lab-catalog', 'app/lab-progress', 'app/lab-variant', 'util/hash', 'ui/views/labs-view', 'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
   'model/lab', 'content/presets/lab-full', 'devices/cisco-2911', 'devices/cisco-2960', 'devices/cisco-3560',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
   'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog', 'ui/appearance',
   'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view', 'ui/views/exam-view', 'challenge/exam'
-], function (labCatalog, labProgress, labsView, plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
+], function (labCatalog, labProgress, labVariant, hash, labsView, plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
   session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, appearance, challengeEnv, challengeArea, dom, progressView, examView, examLib) {
   'use strict';
 
@@ -112,6 +112,8 @@ CT.define('app/main', [
         return { devices: work.devices, touched: labProgress.touched(work) };
       },
       records: labProgress.store(persist),
+      newSeed: function () { return state.settings.varyLabs ? 1 + Math.floor(hash.mulberry32(persist.now() % 2147483647)() * 1000000) : 0; },
+      vary: labVariant.apply,
       snapshot: labCatalog.snapshot,
       grade: function (handle) { return labCatalog.grade(handle, env); },
       shell: shell,
