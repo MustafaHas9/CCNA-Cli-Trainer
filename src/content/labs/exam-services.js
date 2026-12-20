@@ -19,9 +19,9 @@ CT.define('content/labs/exam-services', [], function () {
   var labDhcp = {
     id: 'dhcp-ntp', order: 11, group: 'exam', title: 'DHCP server, relay, client and NTP', objectives: ['4.2', '4.6'], level: 2, minutes: 10,
     scenario: 'R1 is the DHCP server and time source. PC1 sits on a LAN behind R2, so R2 must relay. Routing between R1 and R2 already works.',
-    start: 'R1', devices: [dev('R1', '2911', 200, 110), dev('R2', '2911', 500, 110), pc('PC1', 780, 110, 'DHCP')],
+    start: 'R1', devices: [dev('R1', '2911', 200, 110), dev('R2', '2911', 500, 110), pc('PC1', 800, 110, 'DHCP')],
     links: [['R1 GigabitEthernet0/0', 'R2 GigabitEthernet0/0'], ['R2 GigabitEthernet0/1', 'PC1 GigabitEthernet0/0']],
-    zones: [{ x: 250, y: 20, w: 200, h: 44, color: 'blue', label: '10.0.12.0/30' }, { x: 560, y: 20, w: 260, h: 44, color: 'green', label: 'LAN 192.168.2.0/24' }],
+    zones: [{ x: 250, y: 20, w: 200, h: 44, color: 'blue', label: '10.0.12.0/30' }, { x: 520, y: 20, w: 260, h: 44, color: 'green', label: 'LAN 192.168.2.0/24' }],
     setup: { R1: iface('g0/0', '10.0.12.1', M30).concat(['exit', 'ip route 192.168.2.0 255.255.255.0 10.0.12.2']), R2: iface('g0/0', '10.0.12.2', M30).concat(iface('g0/1', '192.168.2.1')), PC1: ['interface g0/0', 'no shutdown'] },
     tasks: [
       { text: 'On R1, exclude 192.168.2.1-192.168.2.10 and create pool LAN for 192.168.2.0/24 with default router 192.168.2.1 and DNS 8.8.8.8.',
@@ -79,7 +79,7 @@ CT.define('content/labs/exam-services', [], function () {
   var labAcl = {
     id: 'acl', order: 14, group: 'exam', title: 'Standard and extended ACLs', objectives: ['5.6'], level: 3, minutes: 10,
     scenario: 'Filter traffic to the server 10.3.0.100 behind R2. Routing already works. Use extended ACL 100 on R1 and standard ACL 10 on R2.',
-    start: 'R1', devices: [pc('PC1', 130, 60, '10.1.0.10'), pc('PC2', 130, 220, '10.2.0.10'), dev('R1', '2911', 380, 140), dev('R2', '2911', 620, 140), pc('SRV', 830, 140, '10.3.0.100')],
+    start: 'R1', devices: [pc('PC1', 130, 60, '10.1.0.10'), pc('PC2', 130, 220, '10.2.0.10'), dev('R1', '2911', 380, 140), dev('R2', '2911', 620, 140), pc('SRV', 860, 140, '10.3.0.100')],
     links: [['R1 GigabitEthernet0/0', 'PC1 GigabitEthernet0/0'], ['R1 GigabitEthernet0/1', 'PC2 GigabitEthernet0/0'], ['R1 GigabitEthernet0/2', 'R2 GigabitEthernet0/0'], ['R2 GigabitEthernet0/1', 'SRV GigabitEthernet0/0']],
     zones: [{ x: 410, y: 40, w: 180, h: 44, color: 'blue', label: '10.0.12.0/30' }],
     setup: {
@@ -104,9 +104,9 @@ CT.define('content/labs/exam-services', [], function () {
   var labNat = {
     id: 'nat', order: 15, group: 'exam', title: 'Static NAT and PAT', objectives: ['4.1'], level: 3, minutes: 10,
     scenario: 'R1 is the edge router. ISP has no route to 192.168.1.0/24, so inside hosts need translation. You own 203.0.113.0/29 and the ISP routes it to R1.',
-    start: 'R1', devices: [pc('PC1', 120, 60, '.10'), pc('SRV', 120, 220, '.100'), dev('SW1', '2960', 330, 140), dev('R1', '2911', 560, 140), dev('ISP', '2911', 800, 140, 'Lo0 8.8.8.8')],
+    start: 'R1', devices: [pc('PC1', 100, 60, '.10'), pc('SRV', 100, 220, '.100'), dev('SW1', '2960', 330, 140), dev('R1', '2911', 560, 140), dev('ISP', '2911', 790, 140, 'Lo0 8.8.8.8')],
     links: [['SW1 FastEthernet0/1', 'PC1 GigabitEthernet0/0'], ['SW1 FastEthernet0/2', 'SRV GigabitEthernet0/0'], ['R1 GigabitEthernet0/0', 'SW1 GigabitEthernet0/1'], ['R1 GigabitEthernet0/1', 'ISP GigabitEthernet0/0']],
-    zones: [{ x: 250, y: 20, w: 240, h: 44, color: 'green', label: 'inside 192.168.1.0/24' }, { x: 570, y: 20, w: 230, h: 44, color: 'orange', label: 'outside 198.51.100.0/30' }],
+    zones: [{ x: 210, y: 20, w: 240, h: 44, color: 'green', label: 'inside 192.168.1.0/24' }, { x: 560, y: 20, w: 230, h: 44, color: 'orange', label: 'outside 198.51.100.0/30' }],
     setup: {
       PC1: host('192.168.1.10', '192.168.1.1'), SRV: host('192.168.1.100', '192.168.1.1'),
       R1: iface('g0/0', '192.168.1.1').concat(iface('g0/1', '198.51.100.2', M30), ['exit', 'ip route 0.0.0.0 0.0.0.0 198.51.100.1']),

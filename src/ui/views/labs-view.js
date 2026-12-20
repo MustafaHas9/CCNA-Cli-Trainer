@@ -39,13 +39,12 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
     return el;
   }
 
-  // deps: { labs, open(lab) -> handle, snapshot(handle), grade(handle), shell: { overlayHost, setAbortVisible }, now() }
+  // deps: { labs, open(lab, work) -> handle, capture(handle) -> work or null, records: { get(id), saveBest(id, n), saveWork(id, work) }, snapshot(handle), grade(handle), shell: { overlayHost, setAbortVisible }, now() }
   function create(host, deps) {
     var listEl = add(host, 'div', 'ct-lab-list');
     var labEl = add(host, 'div', 'ct-lab');
     labEl.hidden = true;
     var current = null; // { lab, handle, sandbox, answers, results, startedAt }
-    var best = {};
     var abortHandler = null;
     var layout = { side: false, hidden: false };
     var taskList, scoreEl, timerEl, body, work;
@@ -63,13 +62,37 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
           add(card, 'span', 'ct-lab-card-title', lab.title);
           add(card, 'span', 'ct-note', lab.tasks.length + ' tasks · ' + lab.minutes + ' min');
           add(card, 'span', 'ct-badge', ['', 'Easy', 'Medium', 'Hard'][lab.level]);
-          if (best[lab.id] !== undefined) add(card, 'span', 'ct-badge ct-status-passed', 'Best ' + best[lab.id] + '/' + lab.tasks.length);
+          var record = deps.records.get(lab.id);
+          if (record.work) add(card, 'span', 'ct-badge ct-status-due', 'In progress');
+          if (record.best !== undefined) add(card, 'span', 'ct-badge ct-status-passed', 'Best ' + record.best + '/' + lab.tasks.length);
           card.addEventListener('click', function () { openLab(lab); });
         });
       });
     }
 
+    // Keeps the open lab's configuration, answers and time, so closing the page loses nothing.
+    function save() {
+      if (!current || !current.handle || labEl.hidden || host.hidden) return;
+      var work = deps.capture(current.handle);
+      var answered = Object.keys(current.answers).length > 0;
+      if (!current.restored && !answered && !work.touched) return;
+      var elapsed = deps.now() - current.startedAt;
+      var last = deps.records.get(current.lab.id).work;
+      var next = { devices: work.devices, answers: current.answers, elapsed: elapsed };
+      // The clock alone is not worth a write; it is stored along with the next real change or on leaving.
+      if (last && JSON.stringify([last.devices, last.answers]) === JSON.stringify([next.devices, next.answers]) && !current.leaving) return;
+      deps.records.saveWork(current.lab.id, next);
+    }
+
+    function leave() {
+      if (!current) return;
+      current.leaving = true;
+      save();
+      current.leaving = false;
+    }
+
     function showList() {
+      leave();
       listEl.hidden = false;
       labEl.hidden = true;
       deps.shell.setAbortVisible(false);
@@ -87,7 +110,7 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       var c = current;
       if (c.sandbox) c.sandbox.destroy();
       dom.clear(work);
-      c.handle = deps.open(c.lab);
+      c.handle = deps.open(c.lab, c.saved);
       c.sandbox = sandboxView.mount(
         { content: work, overlayHost: deps.shell.overlayHost, setAbortVisible: deps.shell.setAbortVisible, onAbort: function (fn) { abortHandler = fn; } },
         {
@@ -147,12 +170,17 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
         }
       });
       scoreEl.textContent = graded ? 'Score ' + passed + '/' + c.lab.tasks.length : '';
-      if (graded) best[c.lab.id] = Math.max(best[c.lab.id] || 0, passed);
+      if (graded) deps.records.saveBest(c.lab.id, passed);
     }
 
     function openLab(lab) {
       dom.clear(labEl);
-      current = { lab: lab, handle: null, sandbox: current && current.sandbox, answers: {}, results: null, startedAt: deps.now() };
+      var saved = deps.records.get(lab.id).work || null;
+      current = {
+        lab: lab, handle: null, sandbox: current && current.sandbox, results: null, saved: saved, restored: !!saved,
+        answers: saved ? Object.assign({}, saved.answers) : {},
+        startedAt: deps.now() - (saved && saved.elapsed || 0)
+      };
       var head = add(labEl, 'div', 'ct-lab-head');
       head.appendChild(button('← Labs', showList));
       add(head, 'h2', 'ct-challenge-title', lab.title);
@@ -174,13 +202,15 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       });
       head.appendChild(hide);
       head.appendChild(side);
-      head.appendChild(button('Reset lab', function () { openLab(lab); }));
+      // Reset throws the saved work away and starts the lab again.
+      head.appendChild(button('Reset lab', function () { deps.records.saveWork(lab.id, null); openLab(lab); }));
       var check = button('Check lab', function () { current.results = deps.grade(current.handle); renderTasks(); current.sandbox.focus(); });
       check.className = 'ct-btn ct-primary';
       head.appendChild(check);
 
       body = add(labEl, 'div', 'ct-lab-body');
       var info = add(body, 'div', 'ct-lab-info');
+      if (current.restored) add(info, 'p', 'ct-note ct-lab-restored', 'Your saved work was restored. Use Reset lab to start over.');
       add(info, 'p', 'ct-lab-scenario', lab.scenario);
       taskList = add(info, 'ol', 'ct-task-list');
       var solution = add(info, 'details', 'ct-lab-solution');
@@ -209,11 +239,13 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       var sec = s % 60;
       timerEl.textContent = Math.floor(s / 60) + ':' + (sec < 10 ? '0' : '') + sec + ' / ' + current.lab.minutes + ':00';
       current.sandbox.render();
+      if (deps.now() - (current.savedAt || 0) >= 2000) { current.savedAt = deps.now(); save(); }
     }
 
     renderList();
     return {
       tick: tick,
+      save: leave,
       abort: function () { if (abortHandler && !labEl.hidden) abortHandler(); },
       focus: function () { if (current && !labEl.hidden) current.sandbox.focus(); }
     };

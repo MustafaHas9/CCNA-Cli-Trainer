@@ -8,6 +8,8 @@ CT.define('ui/canvas/label-layout', [], function () {
   var PORT = { ch: 8.4, h: 17 };
   var ZONE = { ch: 8.4, h: 18 };
   var PILL = { ch: 8, h: 24, pad: 22 };
+  // Space inside a coloured area: least half-width, side padding, room above a device centre and under the title.
+  var AREA = { half: 66, pad: 14, above: 42, foot: 12 };
   var PILL_MAX_HEIGHT = 44; // a "zone" this flat holds no device: it is an address note, drawn as a pill
 
   function box(cx, cy, w, h) { return { x: cx - w / 2, y: cy - h / 2, w: w, h: h }; }
@@ -125,23 +127,29 @@ CT.define('ui/canvas/label-layout', [], function () {
       };
     });
 
-    // A coloured area grows to hold its devices and their labels, then its title takes a free corner.
-    var zones = areas.map(function (z) {
-      var area = { x: z.x, y: z.y, w: z.w, h: z.h };
-      snapshot.devices.forEach(function (d) {
-        if (d.x < z.x || d.x > z.x + z.w || d.y < z.y || d.y > z.y + z.h) return;
-        var b = devices[d.id].block;
-        area = union(area, { x: b.x - 8, y: b.y - 6, w: b.w + 16, h: b.h + 12 });
-        area = union(area, box(d.x, d.y, 86, 64));
-      });
+    // A coloured area is drawn around its devices: centred on them, with its title centred underneath their labels.
+    // Areas holding one device all get the same width, so a row of them lines up.
+    var members = areas.map(function (z) {
+      return snapshot.devices.filter(function (d) { return d.x >= z.x && d.x <= z.x + z.w && d.y >= z.y && d.y <= z.y + z.h; });
+    });
+    function halfWidth(z, list) {
+      var widest = list.reduce(function (most, d) { return Math.max(most, devices[d.id].block.w); }, z.label.length * ZONE.ch + 4);
+      return Math.max(widest / 2 + AREA.pad, AREA.half);
+    }
+    var single = areas.reduce(function (most, z, i) { return members[i].length === 1 ? Math.max(most, halfWidth(z, members[i])) : most; }, 0);
+    var zones = areas.map(function (z, i) {
+      var list = members[i];
       var w = z.label.length * ZONE.ch + 4;
-      function corners(a) {
-        return [[a.x + 6 + w / 2, a.y + 13], [a.x + a.w - 6 - w / 2, a.y + 13], [a.x + 6 + w / 2, a.y + a.h - 13], [a.x + a.w - 6 - w / 2, a.y + a.h - 13]]
-          .map(function (c) { return box(c[0], c[1], w, ZONE.h); });
+      var area = { x: z.x, y: z.y, w: z.w, h: z.h };
+      if (list.length) {
+        var xs = list.map(function (d) { return d.x; });
+        var mid = (Math.min.apply(null, xs) + Math.max.apply(null, xs)) / 2;
+        var half = list.length === 1 ? single : (Math.max.apply(null, xs) - Math.min.apply(null, xs)) / 2 + halfWidth(z, list);
+        var top = Math.min.apply(null, list.map(function (d) { return d.y; })) - AREA.above;
+        var bottom = Math.max.apply(null, list.map(function (d) { var b = devices[d.id].block; return Math.max(d.y + 24, b.y + b.h); }));
+        area = { x: mid - half, y: top, w: half * 2, h: bottom + ZONE.h + AREA.foot - top };
       }
-      var taller = { x: area.x, y: area.y - 22, w: area.w, h: area.h + 44 };
-      var title = choose(corners(area).concat(corners(taller)), obstacles, links);
-      area = union(area, { x: title.x - 6, y: title.y - 4, w: title.w + 12, h: title.h + 8 });
+      var title = box(area.x + area.w / 2, area.y + area.h - AREA.foot / 2 - ZONE.h / 2, w, ZONE.h);
       obstacles.push(title);
       return { box: area, title: title, color: z.color, label: z.label };
     });

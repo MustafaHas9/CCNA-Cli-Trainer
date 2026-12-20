@@ -144,12 +144,13 @@ CT.define('store/persist', ['store/schema', 'store/migrations/001-initial', 'sto
       timer = timers.set(function () { timer = null; flush(); }, debounceMs);
     }
 
-    function set(name, value) {
+    // opts.quiet: saved, but not counted towards the backup reminder.
+    function set(name, value, opts) {
       var before = JSON.stringify(data[name]);
       data[name] = value;
       if (refused || before === JSON.stringify(value)) return false;
       dirty[name] = true;
-      if (name !== 'meta') { data.meta.changesSinceBackup++; dirty.meta = true; }
+      if (name !== 'meta' && !(opts && opts.quiet)) { data.meta.changesSinceBackup++; dirty.meta = true; }
       schedule();
       return true;
     }

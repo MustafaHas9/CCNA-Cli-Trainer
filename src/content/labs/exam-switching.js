@@ -19,7 +19,7 @@ CT.define('content/labs/exam-switching', [], function () {
   function has(device, line, under) { return { rule: 'running.contains', device: device, line: line, under: under, label: device + ': ' + line + (under ? ' on ' + under.replace('interface ', '') : '') }; }
 
   var VLAN_DEVICES = [
-    dev('SW1', '2960', 260, 90), dev('SW2', '2960', 640, 90),
+    dev('SW1', '2960', 250, 90), dev('SW2', '2960', 650, 90),
     pc('PC1', 160, 240, '.11'), pc('PC2', 340, 240, '.12'), pc('PC3', 560, 240, '.13'), pc('PC4', 740, 240, '.14')
   ];
   var VLAN_LINKS = [['SW1 GigabitEthernet0/1', 'SW2 GigabitEthernet0/1'], ['SW1 FastEthernet0/1', 'PC1 GigabitEthernet0/0'], ['SW1 FastEthernet0/2', 'PC2 GigabitEthernet0/0'],
@@ -95,7 +95,7 @@ CT.define('content/labs/exam-switching', [], function () {
     scenario: 'DSW1 is a multilayer switch. It should route between the two VLANs itself and send everything else to R1, whose loopback 8.8.8.8 stands in for the internet. R1 is already configured.',
     start: 'DSW1', devices: [dev('R1', '2911', 450, 10), dev('DSW1', '3560', 450, 180), pc('PC1', 300, 290, '10.0.10.11/24'), pc('PC2', 600, 290, '10.0.20.12/24')],
     links: [['DSW1 GigabitEthernet0/1', 'R1 GigabitEthernet0/0'], ['DSW1 FastEthernet0/1', 'PC1 GigabitEthernet0/0'], ['DSW1 FastEthernet0/2', 'PC2 GigabitEthernet0/0']],
-    zones: [{ x: 225, y: 235, w: 150, h: 122, color: 'green', label: 'VLAN 10' }, { x: 525, y: 235, w: 150, h: 122, color: 'yellow', label: 'VLAN 20' }, { x: 550, y: 30, w: 200, h: 44, color: 'blue', label: '10.0.0.0/30, R1 is .2' }, { x: 160, y: 30, w: 190, h: 44, color: 'orange', label: 'R1 Lo0: 8.8.8.8' }],
+    zones: [{ x: 225, y: 235, w: 150, h: 122, color: 'green', label: 'VLAN 10' }, { x: 525, y: 235, w: 150, h: 122, color: 'yellow', label: 'VLAN 20' }, { x: 550, y: 30, w: 200, h: 44, color: 'blue', label: '10.0.0.0/30, R1 is .2' }, { x: 155, y: 30, w: 190, h: 44, color: 'orange', label: 'R1 Lo0: 8.8.8.8' }],
     setup: { R1: ['interface loopback 0', 'ip address 8.8.8.8 255.255.255.255', 'interface g0/0', 'ip address 10.0.0.2 255.255.255.252', 'no shutdown', 'exit', 'ip route 10.0.10.0 255.255.255.0 10.0.0.1', 'ip route 10.0.20.0 255.255.255.0 10.0.0.1'],
       PC1: host('10.0.10.11', '10.0.10.1'), PC2: host('10.0.20.12', '10.0.20.1') },
     tasks: [

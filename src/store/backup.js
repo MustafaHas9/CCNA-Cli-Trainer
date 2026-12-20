@@ -84,6 +84,22 @@ CT.define('store/backup', ['store/schema'], function (schema) {
     return out;
   }
 
+  // Lab records: keep the higher best score, and the unfinished work that was saved last.
+  function mergeLabs(current, incoming) {
+    var out = {};
+    [current || {}, incoming || {}].forEach(function (side) {
+      Object.keys(side).forEach(function (id) {
+        if (UNSAFE_KEYS.indexOf(id) !== -1) return;
+        var had = out[id];
+        var next = Object.assign({}, !had || latest(side[id]) > latest(had) ? Object.assign({}, had, side[id]) : Object.assign({}, side[id], had));
+        var best = Math.max(had && had.best || 0, side[id].best || 0);
+        if (best) next.best = best;
+        out[id] = next;
+      });
+    });
+    return out;
+  }
+
   // current: a persist snapshot. -> a new snapshot; neither input is modified.
   function merge(current, backup, opts) {
     opts = opts || {};
@@ -101,7 +117,10 @@ CT.define('store/backup', ['store/schema'], function (schema) {
     var result = {
       settings: current.settings,
       labs: opts.alsoLabs ? backup.data.labs : current.labs,
-      progress: { challenges: recompute(attempts, current.progress.challenges, backup.data.progress.challenges) },
+      progress: {
+        challenges: recompute(attempts, current.progress.challenges, backup.data.progress.challenges),
+        labs: mergeLabs(current.progress.labs, backup.data.progress.labs)
+      },
       history: { attempts: attempts }
     };
     return JSON.parse(JSON.stringify(result));

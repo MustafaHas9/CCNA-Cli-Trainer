@@ -1,5 +1,5 @@
 // src/app/lab-catalog.js — collects the labs, builds one, and grades its tasks.
-CT.define('app/lab-catalog', ['app/lab-runtime', 'app/actions', 'challenge/instantiate', 'challenge/engine', 'challenge/view'], function (labRuntime, actions, instantiateLib, engineLib, viewLib) {
+CT.define('app/lab-catalog', ['app/lab-runtime', 'app/actions', 'challenge/instantiate', 'challenge/engine', 'challenge/view', 'app/lab-progress'], function (labRuntime, actions, instantiateLib, engineLib, viewLib, progressLib) {
   'use strict';
 
   function collect() {
@@ -31,10 +31,13 @@ CT.define('app/lab-catalog', ['app/lab-runtime', 'app/actions', 'challenge/insta
     return instantiateLib.instantiate({ lab: { preset: lab.id, devices: devices } }, { presets: presets, profiles: env.profiles, registry: env.registry });
   }
 
-  // opts: { env, clock, settings }
+  // opts: { env, clock, settings, saved (work from app/lab-progress) }
   function open(lab, opts) {
     var inst = instantiate(lab, opts.env);
+    var restored = progressLib.restore(inst.lab, opts.saved, opts.env.registry);
     var runtime = labRuntime.create({ lab: inst.lab, registry: opts.env.registry, clock: opts.clock, settings: opts.settings });
+    // Let DHCP, HSRP and the like react to the restored configuration.
+    if (restored) runtime.entries[0].parts.hooks.configChanged(runtime.entries[0].device, 'config', function () {});
     var view = viewLib.create({
       lab: inst.lab, registry: opts.env.registry, deviceId: inst.deviceId,
       facade: function (role) { return runtime.byRole(role).parts.lab; },
