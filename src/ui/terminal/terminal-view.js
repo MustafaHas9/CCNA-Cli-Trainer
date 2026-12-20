@@ -46,13 +46,17 @@ CT.define('ui/terminal/terminal-view', ['ui/dom'], function (dom) {
       pinnedToBottom = screen.scrollTop + screen.clientHeight >= screen.scrollHeight - BOTTOM_SLACK_PX;
     });
 
+    // Setting textContent replaces the text node, and that wipes any mouse selection inside it. The screen redraws every
+    // 250 ms, so a span is only written when its text really changed: selected text stays selected long enough to copy.
+    function setText(span, value) { if (span.textContent !== value) span.textContent = value; }
+
     function render() {
-      committedSpan.textContent = capScrollback(session.committedText());
+      setText(committedSpan, capScrollback(session.committedText()));
       var ed = session.editorState();
-      beforeCursorSpan.textContent = ed.buffer.slice(0, ed.cursor);
+      setText(beforeCursorSpan, ed.buffer.slice(0, ed.cursor));
       var atCursor = ed.buffer.charAt(ed.cursor);
-      cursorSpan.textContent = atCursor || ' ';
-      afterCursorSpan.textContent = ed.buffer.slice(ed.cursor + 1);
+      setText(cursorSpan, atCursor || ' ');
+      setText(afterCursorSpan, ed.buffer.slice(ed.cursor + 1));
       if (pinnedToBottom) screen.scrollTop = screen.scrollHeight;
     }
 

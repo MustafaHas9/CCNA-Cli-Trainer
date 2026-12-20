@@ -64,6 +64,12 @@ CT.define('ui/views/sandbox-view', [
       view.sink.addEventListener('keydown', function (e) { if (e.key === 'Enter' || (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey)) view.follow(); });
       keymap.attach(view.sink, t.session, render, view.bell);
       view.el.addEventListener('mousedown', function () { view.focus(); });
+      // Right-click pastes, like PuTTY. With text selected the normal menu stays, so it can still be copied.
+      view.el.addEventListener('contextmenu', function (e) {
+        if (String(window.getSelection()).length > 0 || !navigator.clipboard || !navigator.clipboard.readText) return;
+        e.preventDefault();
+        navigator.clipboard.readText().then(function (text) { if (text) keymap.feedText(t.session, text, render); view.focus(); }, function () { /* clipboard blocked: nothing to paste */ });
+      });
 
       var tab = dom.h('button', { className: 'ct-tab', type: 'button', role: 'tab' });
       var label = dom.h('span', { className: 'ct-tab-label' });
