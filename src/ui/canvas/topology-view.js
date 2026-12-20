@@ -1,60 +1,42 @@
 // src/ui/canvas/topology-view.js — SVG picture of the lab: devices, cables, port labels and link lights. [P2-06]
-CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons'], function (dom, icons) {
+CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons', 'ui/canvas/label-layout'], function (dom, icons, layout) {
   'use strict';
 
-  var PAD = { left: 110, right: 110, top: 60, bottom: 75 }; // room for port labels above and the hostname below
-  var LABEL_PULL = 56; // how far from a device centre a port label sits along its cable
-  var PARALLEL_GAP = 28;
+  var PULLS = [56, 72, 44, 90, 110]; // how far from a device centre a link light may sit along its cable
+  var PARALLEL_GAP = 30;
+  var MIN_WIDTH = 760;
+  var MIN_HEIGHT = 260;
+  var MARGIN = 14;
+  // Link lights differ by shape as well as colour: up points up, down and shut-down point down.
+  var LIGHT_TEXT = { up: 'Link up', down: 'Link down', admin: 'Administratively down' };
 
-  // snapshot: { devices: [{ id, label, kind, x, y }],
+  // snapshot: { devices: [{ id, label, kind, x, y, caption? }], zones?: [{ x, y, w, h, color, label }],
   //             links: [{ id, a: { device, port, light }, b: { ... } }] }   light: 'up' | 'down' | 'admin'
   function create(host, handlers) {
     var svg = icons.el('svg', { class: 'ct-topology', role: 'img', 'aria-label': 'Network topology' });
     host.appendChild(svg);
     var activeId = null;
 
-    function pointOf(snapshot, id) {
-      var found = { x: 0, y: 0 };
-      snapshot.devices.forEach(function (d) { if (d.id === id) found = d; });
-      return found;
+    function drawLight(state, at) {
+      var d = state === 'up' ? 'M0 -7 L7 5 L-7 5 Z' : 'M0 7 L7 -5 L-7 -5 Z';
+      var light = icons.el('path', { class: 'ct-light ct-light-' + state, d: d, transform: 'translate(' + at.x + ' ' + at.y + ')' });
+      light.appendChild(icons.el('title', {}, LIGHT_TEXT[state] || state));
+      return light;
     }
 
-    function pair(link) { return [link.a.device, link.b.device].sort().join('|'); }
-
-    function drawLink(snapshot, link) {
-      var a = pointOf(snapshot, link.a.device);
-      var b = pointOf(snapshot, link.b.device);
-      var g = icons.el('g', { class: 'ct-link-group', 'data-id': link.id });
-      // Cables between the same two devices are spread apart so both stay visible.
-      var twins = snapshot.links.filter(function (other) {
-        return pair(other) === pair(link);
-      });
-      var shift = (twins.indexOf(link) - (twins.length - 1) / 2) * PARALLEL_GAP;
-      var across = a.x === b.x ? { x: shift, y: 0 } : { x: 0, y: shift };
-      a = { x: a.x + across.x, y: a.y + across.y };
-      b = { x: b.x + across.x, y: b.y + across.y };
-      g.appendChild(icons.el('line', { class: 'ct-link', x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
-      [[link.a, a, b], [link.b, b, a]].forEach(function (end) {
-        var from = end[1];
-        var to = end[2];
-        var dx = to.x - from.x;
-        var dy = to.y - from.y;
-        var len = Math.sqrt(dx * dx + dy * dy) || 1;
-        var px = from.x + dx / len * LABEL_PULL;
-        var py = from.y + dy / len * LABEL_PULL;
-        g.appendChild(icons.el('circle', { class: 'ct-light ct-light-' + end[0].light, cx: px, cy: py, r: 5 }));
-        g.appendChild(icons.el('text', { class: 'ct-port-label', x: px, y: py - 10, 'text-anchor': 'middle' }, end[0].port));
-      });
-      return g;
+    // A label drawn centred in the box the layout reserved for it.
+    function text(cls, box, value, dx, dy) {
+      return icons.el('text', { class: cls, x: box.x + box.w / 2 - (dx || 0), y: box.y + box.h * 0.76 - (dy || 0), 'text-anchor': 'middle' }, value);
     }
 
-    function drawDevice(device) {
+    function drawDevice(device, plan) {
       var g = icons.el('g', {
         class: 'ct-device' + (device.id === activeId ? ' ct-device-active' : ''),
         'data-id': device.id, transform: 'translate(' + device.x + ' ' + device.y + ')', tabindex: '0'
       });
       g.appendChild(icons.create(device.kind));
-      g.appendChild(icons.el('text', { class: 'ct-device-label', x: 0, y: 38, 'text-anchor': 'middle' }, device.label));
+      g.appendChild(text('ct-device-label', plan.name, device.label, device.x, device.y));
+      if (plan.caption) g.appendChild(text('ct-caption', plan.caption, device.caption, device.x, device.y));
       g.addEventListener('click', function () { if (handlers && handlers.onSelect) handlers.onSelect(device.id); });
       g.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -64,22 +46,39 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons'], function (do
       return g;
     }
 
-    // Frame the devices with some margin so the picture fills the panel whatever the layout coordinates are.
-    function frame(snapshot) {
-      var xs = snapshot.devices.map(function (d) { return d.x; });
-      var ys = snapshot.devices.map(function (d) { return d.y; });
-      var x0 = Math.min.apply(null, xs) - PAD.left;
-      var y0 = Math.min.apply(null, ys) - PAD.top;
-      var w = Math.max(Math.max.apply(null, xs) + PAD.right - x0, 300);
-      var h = Math.max.apply(null, ys) + PAD.bottom - y0;
-      svg.setAttribute('viewBox', x0 + ' ' + y0 + ' ' + w + ' ' + h);
-    }
-
     function render(snapshot) {
       dom.clear(svg);
-      frame(snapshot);
-      snapshot.links.forEach(function (l) { svg.appendChild(drawLink(snapshot, l)); });
-      snapshot.devices.forEach(function (d) { svg.appendChild(drawDevice(d)); });
+      var plan = layout.plan(snapshot, { pulls: PULLS, gap: PARALLEL_GAP });
+      var b = plan.bounds;
+      var x = b.x - MARGIN;
+      var y = b.y - MARGIN;
+      var w = b.w + MARGIN * 2;
+      var h = b.h + MARGIN * 2;
+      // A small lab is centred in a minimum frame rather than blown up to fill the panel.
+      if (w < MIN_WIDTH) { x -= (MIN_WIDTH - w) / 2; w = MIN_WIDTH; }
+      if (h < MIN_HEIGHT) { y -= (MIN_HEIGHT - h) / 2; h = MIN_HEIGHT; }
+      svg.setAttribute('viewBox', x + ' ' + y + ' ' + w + ' ' + h);
+
+      plan.zones.forEach(function (z) {
+        svg.appendChild(icons.el('rect', { class: 'ct-zone ct-zone-' + z.color, x: z.box.x, y: z.box.y, width: z.box.w, height: z.box.h, rx: 8 }));
+      });
+      plan.links.forEach(function (l) {
+        var g = icons.el('g', { class: 'ct-link-group', 'data-id': l.id });
+        g.appendChild(icons.el('line', { class: 'ct-link', x1: l.a.x, y1: l.a.y, x2: l.b.x, y2: l.b.y }));
+        l.ends.forEach(function (end) { g.appendChild(drawLight(end.light, end.at)); });
+        svg.appendChild(g);
+      });
+      snapshot.devices.forEach(function (d) { svg.appendChild(drawDevice(d, plan.devices[d.id])); });
+      // Text goes on top of every cable.
+      plan.zones.forEach(function (z) { svg.appendChild(text('ct-zone-label', z.title, z.label)); });
+      plan.links.forEach(function (l) {
+        l.ends.forEach(function (end) { if (end.box) svg.appendChild(text('ct-port-label', end.box, end.port)); });
+      });
+      plan.pills.forEach(function (p) {
+        svg.appendChild(icons.el('rect', { class: 'ct-pill ct-zone-' + p.color, x: p.box.x, y: p.box.y, width: p.box.w, height: p.box.h, rx: p.box.h / 2 }));
+        // Centred both ways on the middle of the pill.
+        svg.appendChild(icons.el('text', { class: 'ct-pill-label', x: p.box.x + p.box.w / 2, y: p.box.y + p.box.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, p.label));
+      });
     }
 
     return { render: render, setActive: function (id) { activeId = id; } };

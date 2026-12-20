@@ -1,15 +1,16 @@
 /* src/ui/styles/canvas.css — the topology picture, device tabs and the stacked sandbox layout. [P2-06] */
 .ct-sandbox {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr);
   height: 100%;
   min-height: 0;
 }
 .ct-canvas-host {
-  flex: 0 0 auto;
-  height: 190px;
-  border: 1px solid #3c3c3c;
-  background: #181818;
+  height: clamp(190px, 31vh, 300px);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--panel);
   margin-bottom: 8px;
 }
 .ct-topology {
@@ -17,40 +18,59 @@
   height: 100%;
   display: block;
 }
-.ct-link { stroke: #7a7a7a; stroke-width: 3; }
-.ct-icon-body { fill: #2d3a4a; stroke: #6fa8dc; stroke-width: 2; }
-.ct-icon-switch .ct-icon-body { fill: #2d4a3a; stroke: #7fc8a0; }
-.ct-icon-mark { stroke: #e6e6e6; stroke-width: 2; }
-.ct-device { cursor: pointer; }
-.ct-device:hover .ct-icon-body,
-.ct-device-active .ct-icon-body { stroke-width: 4; }
-.ct-device-label { fill: #e6e6e6; font-size: 15px; font-family: inherit; }
-.ct-port-label { fill: #9cdcfe; font-size: 12px; font-family: inherit; }
-.ct-light { stroke: #111; stroke-width: 1; }
-.ct-light-up { fill: #3fb950; }
-.ct-light-down { fill: #f85149; }
-.ct-light-admin { fill: #8b949e; }
+.ct-link { stroke: #222222; stroke-width: 2; }
+.ct-icon-body { fill: #1f7fa8; stroke: #0b4f6c; stroke-width: 1.5; }
+.ct-icon-top { fill: #3a9bc4; stroke: #0b4f6c; stroke-width: 1.5; }
+.ct-icon-mark { stroke: #ffffff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.ct-icon-halo { fill: transparent; stroke: transparent; stroke-width: 2; }
+.ct-device { cursor: pointer; outline: none; }
+.ct-device:hover .ct-icon-halo { fill: var(--accent-soft); stroke: #8cc3dd; }
+.ct-device-active .ct-icon-halo,
+.ct-device:focus-visible .ct-icon-halo { fill: #d3ebf7; stroke: #0078d7; }
+.ct-device-label, .ct-port-label {
+  font-family: var(--ui-font);
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.ct-device-label { fill: var(--text); font-size: 17px; font-weight: 600; }
+.ct-device-active .ct-device-label { fill: var(--accent); }
+.ct-port-label { fill: #1b1f24; font-size: 15px; }
+.ct-light { stroke: #ffffff; stroke-width: 1; }
+.ct-light-up { fill: #1fa83a; }
+.ct-light-down { fill: #e8890c; }
+.ct-light-admin { fill: #d32f2f; }
 .ct-tabs {
   display: flex;
-  gap: 4px;
-  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid var(--border);
 }
 .ct-tab {
-  background: #2d2d30;
-  color: #cccccc;
-  border: 1px solid #3c3c3c;
+  background: linear-gradient(#f6f6f6, #e4e4e4);
+  color: var(--muted);
+  border: 1px solid var(--border);
   border-bottom: 0;
   border-radius: 4px 4px 0 0;
-  padding: 4px 12px;
+  padding: 5px 14px;
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
 }
-.ct-tab-active { background: #1e1e1e; color: #ffffff; border-color: #5a5a5a; }
-.ct-unread { color: #f0b429; margin-left: 6px; font-size: 11px; }
+.ct-tab:hover { color: var(--text); background: var(--accent-soft); }
+.ct-tab-active,
+.ct-tab-active:hover {
+  background: var(--panel);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.ct-unread { color: #d9730d; margin-left: 6px; font-size: 11px; }
 .ct-panes {
-  flex: 1 1 auto;
   min-height: 0;
+  min-width: 0;
 }
 .ct-pane { height: 100%; }
 .ct-pane[hidden] { display: none; }
@@ -59,4 +79,15 @@
   gap: 6px;
   margin-left: auto;
   padding-bottom: 4px;
+}
+/* Wide screens: topology beside the CLI, so the terminal gets the full height. */
+@media (min-width: 1600px) {
+  .ct-sandbox {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 10px;
+  }
+  .ct-sandbox > .ct-canvas-host { grid-column: 1; grid-row: 1 / 3; height: auto; margin: 0; }
+  .ct-sandbox > .ct-tabs { grid-column: 2; grid-row: 1; }
+  .ct-sandbox > .ct-panes { grid-column: 2; grid-row: 2; }
 }

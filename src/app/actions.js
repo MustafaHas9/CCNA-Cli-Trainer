@@ -90,7 +90,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
     return {
       devices: Object.keys(lab.devices).map(function (id) {
         var d = lab.devices[id];
-        return { id: id, label: deviceLabel(lab, id), kind: d.profile.kind, x: lab.layout[id].x, y: lab.layout[id].y };
+        return { id: id, label: deviceLabel(lab, id), kind: d.profile.icon || (d.profile.l3 ? 'l3switch' : d.profile.kind), x: lab.layout[id].x, y: lab.layout[id].y };
       }),
       links: lab.links.map(function (l) { return { id: l.id, a: end(l.a), b: end(l.b) }; })
     };

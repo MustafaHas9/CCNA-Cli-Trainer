@@ -1,4 +1,21 @@
 /* src/ui/styles/base.css — base page reset, fonts and layout shell. [P1-01] */
+/* Fonts are the ones Packet Tracer shows on Windows: the system UI font for chrome, Courier New for the CLI.
+   Both are installed with Windows, so nothing is embedded or downloaded. */
+:root {
+  color-scheme: light;
+  --ui-font: "Segoe UI", Tahoma, Arial, "Segoe UI Symbol", sans-serif;
+  --cli-font: "Courier New", Courier, "Liberation Mono", monospace;
+  --text: #1b1f24;
+  --muted: #55606b;
+  --chrome: #f0f0f0;
+  --panel: #ffffff;
+  --border: #c3c8ce;
+  --accent: #05668d;
+  --accent-soft: #e3f1f8;
+  --good: #1a7f37;
+  --bad: #c62828;
+  --warn: #8a5a00;
+}
 * {
   box-sizing: border-box;
 }
@@ -8,10 +25,30 @@ html, body {
   height: 100%;
 }
 body {
-  background: #1e1e1e;
-  color: #e6e6e6;
-  font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+  background: var(--chrome);
+  color: var(--text);
+  font-family: var(--ui-font);
+  font-size: 14px;
 }
 #app {
   padding: 16px;
+}
+:focus-visible {
+  outline: 2px solid #0078d7;
+  outline-offset: 1px;
+}
+select,
+input:not([type="checkbox"]):not([type="radio"]) {
+  min-height: 28px;
+  padding: 3px 8px;
+  background: #ffffff;
+  color: var(--text);
+  border: 1px solid #adb3ba;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 13px;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--accent);
 }

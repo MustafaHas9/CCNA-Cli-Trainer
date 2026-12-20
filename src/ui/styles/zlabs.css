@@ -1,0 +1,67 @@
+/* src/ui/styles/zlabs.css — lab list, lab screen and lab topology extras. Sorted last so it wins over the sandbox layout. */
+.ct-lab-list { height: 100%; overflow-y: auto; }
+.ct-lab-group { font-size: 18px; margin: 4px 0 2px; }
+.ct-lab-list .ct-note { font-size: 13px; }
+.ct-lab-list .ct-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 8px; margin: 8px 0 20px; }
+.ct-lab-card { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-left: 3px solid var(--border); border-radius: 4px; font-family: inherit; font-size: 14px; cursor: pointer; }
+.ct-lab-card:hover { background: #eef7fc; border-color: #0078d7; }
+.ct-lab-card-title { flex: 1 1 auto; }
+.ct-lab-card .ct-badge-day { min-width: 92px; text-align: center; }
+
+.ct-lab { --info-w: clamp(320px, 21vw, 440px); --topo-h: 45vh; --topo-w: 33vw; height: 100%; display: flex; flex-direction: column; min-height: 0; }
+.ct-lab[hidden] { display: none; }
+.ct-lab.ct-lab-noinfo { --topo-w: 46vw; }
+.ct-lab-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ct-lab-timer { font-variant-numeric: tabular-nums; color: var(--muted); }
+.ct-lab-score { color: var(--accent); }
+.ct-btn.ct-primary { background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600; }
+.ct-btn.ct-primary:hover:enabled { background: #044e6d; }
+.ct-lab-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: var(--info-w) 8px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+.ct-lab-info { overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 10px 14px; line-height: 1.4; }
+.ct-lab-scenario { margin: 0 0 10px; }
+.ct-task-list { margin: 0; padding-left: 22px; }
+.ct-task-item { margin-bottom: 10px; padding: 4px 8px; border-left: 3px solid transparent; border-radius: 3px; }
+.ct-task-done { border-left-color: var(--good); background: #f1f9f2; }
+.ct-task-item p { margin: 2px 0; }
+.ct-task-lead { font-weight: 600; }
+.ct-task-item .ct-choice { display: block; width: 100%; margin: 4px 0; text-align: left; font-size: 13px; }
+.ct-lab-solution { margin-top: 8px; }
+.ct-lab-work { min-width: 0; min-height: 0; }
+.ct-split-info, .ct-split-topo { background: transparent; border-radius: 3px; touch-action: none; }
+.ct-split-info { cursor: col-resize; }
+.ct-split-info:hover, .ct-split-topo:hover, .ct-split-info:focus-visible, .ct-split-topo:focus-visible { background: #8cc3dd; }
+.ct-lab-noinfo .ct-lab-body { grid-template-columns: minmax(0, 1fr); }
+.ct-lab-noinfo .ct-lab-info, .ct-lab-noinfo .ct-split-info { display: none; }
+
+.ct-lab .ct-sandbox { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(110px, var(--topo-h)) 8px auto minmax(120px, 1fr); column-gap: 0; }
+.ct-lab .ct-sandbox > .ct-canvas-host { grid-column: 1; grid-row: 1; height: auto; min-height: 0; margin: 0; }
+.ct-lab .ct-sandbox > .ct-split-topo { grid-column: 1; grid-row: 2; cursor: row-resize; }
+.ct-lab .ct-sandbox > .ct-tabs { grid-column: 1; grid-row: 3; }
+.ct-lab .ct-sandbox > .ct-panes { grid-column: 1; grid-row: 4; }
+.ct-lab-side .ct-sandbox { grid-template-columns: minmax(260px, var(--topo-w)) 8px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+.ct-lab-side .ct-sandbox > .ct-canvas-host { grid-column: 1; grid-row: 1 / 3; }
+.ct-lab-side .ct-sandbox > .ct-split-topo { grid-column: 2; grid-row: 1 / 3; cursor: col-resize; }
+.ct-lab-side .ct-sandbox > .ct-tabs { grid-column: 3; grid-row: 1; }
+.ct-lab-side .ct-sandbox > .ct-panes { grid-column: 3; grid-row: 2; }
+
+.ct-zone { stroke-width: 1.5; }
+.ct-zone-green { fill: #e2f4e2; stroke: #5aa85a; }
+.ct-zone-yellow { fill: #fdf5cc; stroke: #c2a51f; }
+.ct-zone-orange { fill: #fde6d3; stroke: #d9833a; }
+.ct-zone-purple { fill: #efe4fa; stroke: #9a6fc9; }
+.ct-zone-blue { fill: #e3f0fb; stroke: #5b95c9; }
+.ct-zone-label { font-family: var(--ui-font); font-size: 14px; font-weight: 600; fill: #1b1f24; }
+.ct-caption { font-family: var(--cli-font); font-size: 13px; font-weight: bold; fill: #1b1f24; paint-order: stroke; stroke: #ffffff; stroke-width: 3px; }
+.ct-pill { stroke-width: 1.2; }
+.ct-pill-label { font-family: var(--cli-font); font-size: 13px; font-weight: bold; fill: #1b1f24; }
+/* Full HD and larger: bigger text in the terminal, instructions and controls. */
+@media (min-width: 1600px) and (min-height: 800px) {
+  body { font-size: 16px; }
+  .ct-screen { font-size: 17px; }
+  .ct-btn, .ct-tab { font-size: 14px; }
+  .ct-btn { min-height: 32px; }
+  .ct-terminal-wrap::before { font-size: 13px; }
+  .ct-lab-info { font-size: 15px; }
+  .ct-task-item .ct-choice { font-size: 14px; }
+  .ct-challenge-title { font-size: 20px; }
+}
