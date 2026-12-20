@@ -20,7 +20,7 @@ CT.define('ui/views/exam-view', ['ui/dom'], function (dom) {
       dom.clear(root);
       root.appendChild(dom.h('h2', null, 'Mock exam'));
       var n = deps.available();
-      root.appendChild(dom.h('p', { className: 'ct-note' }, 'Multiple-choice questions drawn at random from the quiz packs you have unlocked (' + n + ' available). Answers are only marked when you finish.'));
+      root.appendChild(dom.h('p', { className: 'ct-note' }, 'Multiple-choice questions drawn at random from every quiz pack (' + n + ' available). Answers are only marked when you finish.'));
       var counts = [10, 20, 30, 50].filter(function (c) { return c < n; }).concat([n]);
       var row = dom.h('div', { className: 'ct-exam-setup' });
       var sel = dom.h('select', { className: 'ct-exam-count' });
@@ -41,7 +41,7 @@ CT.define('ui/views/exam-view', ['ui/dom'], function (dom) {
       });
       row.appendChild(start);
       root.appendChild(row);
-      if (n === 0) root.appendChild(dom.h('p', { className: 'ct-note' }, 'No quiz questions are unlocked yet (see Settings: course day).'));
+      if (n === 0) root.appendChild(dom.h('p', { className: 'ct-note' }, 'There are no quiz questions in this build.'));
     }
 
     function finish() {

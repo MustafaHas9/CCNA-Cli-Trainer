@@ -13,7 +13,7 @@ CT.define('ui/dialogs/settings-dialog', ['ui/dom', 'ui/appearance'], function (d
     { key: 'realisticDelays', label: 'Realistic delays (e.g. DNS "Translating..." waits)', type: 'checkbox', section: 'Behaviour' },
     { key: 'honorExecTimeout', label: 'Honor exec-timeout (log out after idle time)', type: 'checkbox' },
     { key: 'confirmBeforeClose', label: 'Ask before closing the tab (Ctrl+W cannot be intercepted)', type: 'checkbox' },
-    { key: 'courseDay', label: 'Show challenges up to course day', type: 'number' },
+    { key: 'courseDay', label: 'Show challenges up to course day (the Exam always uses every quiz)', type: 'number' },
     { key: 'backupReminderDays', label: 'Remind me to back up after (days)', type: 'number' }
   ];
 
