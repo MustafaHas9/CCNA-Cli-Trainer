@@ -9,7 +9,7 @@ CT.define('engine/help', ['engine/matcher', 'util/text'], function (matcher, tex
   }
 
   function visibleSortedChildren(node, env) {
-    var children = matcher.visibleChildren(node, env).filter(function (c) { return !c.hidden; });
+    var children = matcher.offeredChildren(node, env).filter(function (c) { return !c.hidden; });
     var withLabels = children.map(function (c) { return { node: c, label: labelFor(c, env) }; });
     withLabels.sort(function (a, b) { return a.label < b.label ? -1 : (a.label > b.label ? 1 : 0); });
     return withLabels;
@@ -59,7 +59,7 @@ CT.define('engine/help', ['engine/matcher', 'util/text'], function (matcher, tex
     if (adv.status !== 'complete') return { error: adv.status, column: adv.column };
 
     var lower = partialText.toLowerCase();
-    var children = matcher.visibleChildren(adv.node, env).filter(function (c) {
+    var children = matcher.offeredChildren(adv.node, env).filter(function (c) {
       return c.kind === 'keyword' && !c.hidden && c.text.toLowerCase().indexOf(lower) === 0;
     });
     if (children.length === 0) return { error: 'unrecognized' };

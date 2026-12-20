@@ -57,10 +57,6 @@ CT.define('commands/stubs/exec', [], function () {
       return spec;
     }));
 
-  // "disable" is real, but only registered for priv-exec (commands/exec/disable.js); PT's user-exec
-  // "?" lists it too (IOS-BEHAVIOR §6.1), so give that one node a help-only entry (no accept — typing
-  // "disable" at user EXEC, already unprivileged, is not a tested path).
-  specs.push({ id: 'stub.exec.disable-help', helpOnly: true, modes: ['user-exec'], help: { disable: 'Turn off privileged commands' } });
 
 
   // "<1-99>": a bare session number resumes a suspended connection.

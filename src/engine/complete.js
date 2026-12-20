@@ -19,15 +19,18 @@ CT.define('engine/complete', ['engine/tokenizer', 'engine/matcher'], function (t
     if (adv.status !== 'complete') return null;
 
     var lower = last.text.toLowerCase();
-    var kwChildren = matcher.visibleChildren(adv.node, env).filter(function (c) {
+    var kwChildren = matcher.offeredChildren(adv.node, env).filter(function (c) {
       return c.kind === 'keyword' && !c.hidden && c.text.toLowerCase().indexOf(lower) === 0;
     });
+    // A word typed in full wins over longer words that start the same way ("ip" with "ipv6"), as it does on Enter.
+    var exact = kwChildren.filter(function (c) { return c.text.toLowerCase() === lower; });
+    if (exact.length === 1) kwChildren = exact;
     if (kwChildren.length === 1) {
       return buffer.slice(0, last.start) + kwChildren[0].text + ' ';
     }
     if (kwChildren.length > 1) return null;
 
-    var paramChildren = matcher.visibleChildren(adv.node, env).filter(function (c) { return c.kind === 'param'; });
+    var paramChildren = matcher.offeredChildren(adv.node, env).filter(function (c) { return c.kind === 'param'; });
     for (var i = 0; i < paramChildren.length; i++) {
       var pnode = paramChildren[i];
       var ptype = env.paramTypes[pnode.type];

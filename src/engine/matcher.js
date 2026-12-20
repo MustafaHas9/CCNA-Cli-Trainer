@@ -21,6 +21,15 @@ CT.define('engine/matcher', [], function () {
     });
   }
 
+  // What Tab and "?" offer: the visible words, minus any whose every continuation belongs to another kind of
+  // device ("clear ip" on a switch, where both "clear ip" commands are router ones). A word whose only
+  // continuations are hidden commands has nothing to offer either.
+  function offeredChildren(node, mctx) {
+    return visibleChildren(node, mctx).filter(function (c) {
+      return !c.children.length || c.accepts.length || offeredChildren(c, mctx).some(function (x) { return !x.hidden; });
+    });
+  }
+
   // Advance through a tree for as many of the given tokens as match. Returns:
   //  { status:'complete', node, consumed, args, viaDo }   -- every token consumed, no error
   //  { status:'ambiguous'|'invalid', column, node, consumed }  -- stopped partway, at this token's column
@@ -152,5 +161,5 @@ CT.define('engine/matcher', [], function () {
     return out;
   }
 
-  return { resolve: resolve, walkTree: walkTree, advanceTokens: advanceTokens, modeChain: modeChain, visibleChildren: visibleChildren };
+  return { resolve: resolve, walkTree: walkTree, advanceTokens: advanceTokens, modeChain: modeChain, visibleChildren: visibleChildren, offeredChildren: offeredChildren };
 });
