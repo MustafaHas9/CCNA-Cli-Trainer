@@ -70,6 +70,8 @@ Concept only (P3, quizzes): 1.1-1.3, 1.5, 1.7, 1.9, 1.11-1.13, 2.6-2.8, 3.5, 4.3
 
 ## v2.0 (five domains)
 
+**Not a target.** The trainer covers v1.1 only (see `ROADMAP.md`). This section is kept for reference.
+
 Domains: Network Infrastructure and Connectivity 25%, Switching and Network Access 25%, IP Routing 20%,
 Network Services and Security 20%, AI and Network Operations and Management 10%.
 
