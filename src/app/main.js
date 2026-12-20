@@ -123,8 +123,10 @@ CT.define('app/main', [
       summary: function () { return actions.progressSummary(persist, env, state.settings.courseDay); }
     });
     var exam = examView.create(hosts.exam, {
-      available: function () { return env.challenges.filter(function (c) { return c.type === 'quiz' && c.day <= state.settings.courseDay; }).length; },
-      build: function (o) { return examLib.build(env.challenges, { count: o.count, maxDay: state.settings.courseDay, seed: persist.now() % 2147483647 }); },
+      // The quiz packs are theory filed under the late course days (65 and up), so the course-day setting would hide all of them.
+      // The Exam therefore draws from every quiz; the setting still limits the challenge list and the Progress tab.
+      available: function () { return env.challenges.filter(function (c) { return c.type === 'quiz'; }).length; },
+      build: function (o) { return examLib.build(env.challenges, { count: o.count, seed: persist.now() % 2147483647 }); },
       grade: function (e, answers) { return examLib.grade(e, answers); },
       now: function () { return persist.now(); }
     });
