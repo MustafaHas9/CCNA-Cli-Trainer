@@ -60,6 +60,8 @@ CT.define('ui/views/sandbox-view', [
       pane.hidden = true;
       panes.appendChild(pane);
       var view = terminalView.create(pane, t.session);
+      // Registered before the keymap so the view is pinned again by the time it re-renders: Enter or a plain character jumps to the cursor.
+      view.sink.addEventListener('keydown', function (e) { if (e.key === 'Enter' || (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey)) view.follow(); });
       keymap.attach(view.sink, t.session, render, view.bell);
       view.el.addEventListener('mousedown', function () { view.focus(); });
 

@@ -58,6 +58,9 @@ CT.define('ui/terminal/terminal-view', ['ui/dom'], function (dom) {
 
     function focus() { sink.focus(); }
 
+    // Back to the prompt: from now on the view follows new output again (Enter or typing while scrolled up).
+    function follow() { pinnedToBottom = true; }
+
     // Visual bell (IOS-BEHAVIOR §7). The reflow between remove and add restarts the animation.
     function bell() {
       screen.classList.remove('ct-bell');
@@ -66,7 +69,7 @@ CT.define('ui/terminal/terminal-view', ['ui/dom'], function (dom) {
     }
 
     render();
-    return { bell: bell, render: render, focus: focus, el: screen, sink: sink };
+    return { bell: bell, render: render, focus: focus, follow: follow, el: screen, sink: sink };
   }
 
   return { create: create, SCROLLBACK_LINES: SCROLLBACK_LINES };

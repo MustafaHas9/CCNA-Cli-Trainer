@@ -35,6 +35,33 @@ CT.define('tests/browser/terminal-smoke.test', ['app/main'], function (main) {
           document.body.removeChild(root);
         }
       } },
+      { name: 'Enter jumps back to the prompt after scrolling up through the output', run: function (t) {
+        var root = document.createElement('div');
+        root.style.cssText = 'width:700px;height:400px';
+        document.body.appendChild(root);
+        try {
+          main.start(root);
+          var sink = root.querySelector('.ct-input-sink');
+          pressEnter(sink);
+          type(sink, 'enable');
+          pressEnter(sink);
+          type(sink, 'terminal length 0');
+          pressEnter(sink);
+          for (var i = 0; i < 3; i++) { type(sink, 'show running-config'); pressEnter(sink); }
+          var screen = root.querySelector('.ct-pane:not([hidden]) .ct-screen');
+          t.ok(screen.scrollHeight > screen.clientHeight, 'the output is taller than the window');
+          screen.scrollTop = 0;
+          screen.dispatchEvent(new Event('scroll'));
+          type(sink, 'x');
+          t.ok(screen.scrollTop + screen.clientHeight >= screen.scrollHeight - 4, 'typing while scrolled up jumps to the cursor');
+          screen.scrollTop = 0;
+          screen.dispatchEvent(new Event('scroll'));
+          pressEnter(sink);
+          t.ok(screen.scrollTop + screen.clientHeight >= screen.scrollHeight - 4, 'Enter while scrolled up jumps to the cursor');
+        } finally {
+          document.body.removeChild(root);
+        }
+      } },
       { name: 'Ctrl-C with no selection aborts the line and shows a fresh prompt', run: function (t) {
         var root = document.createElement('div');
         document.body.appendChild(root);
