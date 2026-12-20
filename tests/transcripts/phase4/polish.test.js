@@ -38,6 +38,13 @@ CT.define('tests/transcripts/phase4/polish.test', ['tests/lib/harness'], functio
         var r = last(h, 'R1', 'enable');
         t.ok(r.indexOf('%') === -1, r);
         t.ok(/R1#\s*$|Router#\s*$/.test(r), r);
-      } }    ]
+      } },
+      { name: 'show standby brief lists a group whose interface is down as Init', run: function (t) {
+        var h = harness.create({ preset: 'ospf-triangle' });
+        h.open('R1'); h.type('R1', 'enable\nterminal length 0\nconf t\nint g0/0\nip address 10.9.0.2 255.255.255.0\nstandby 1 ip 10.9.0.1\nstandby 1 priority 120\nend\n');
+        var r = last(h, 'R1', 'show standby brief');
+        t.ok(/Gi0\/0\s+1\s+120\s+Init\s+unknown\s+unknown\s+10\.9\.0\.1/.test(r), r);
+      } }
+    ]
   };
 });

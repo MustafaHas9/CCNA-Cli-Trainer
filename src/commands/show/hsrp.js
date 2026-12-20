@@ -9,8 +9,29 @@ CT.define('commands/show/hsrp', ['util/text', 'model/config', 'model/ifname'], f
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
   function elapsed(ms) { var s = Math.max(0, Math.floor(ms / 1000)); return pad2(Math.floor(s / 3600)) + ':' + pad2(Math.floor(s / 60) % 60) + ':' + pad2(s % 60); }
 
+  // Groups that are configured but not running (the interface is down, no address yet) still show, in Init.
+  function withInit(ctx) {
+    var live = ctx.lab.hsrpGroups().slice();
+    var have = {};
+    live.forEach(function (r) { have[r.iface + '|' + r.group] = true; });
+    modelConfig.listInterfaceNames(ctx.profile).forEach(function (name) {
+      var node = ctx.config.interfaces[name].hsrp;
+      if (!node) return;
+      Object.keys(node.groups).forEach(function (g) {
+        var cfg = node.groups[g];
+        if (have[name + '|' + g] || !cfg.ip) return;
+        var n = Number(g);
+        var hex = function (v, w) { var s = v.toString(16); while (s.length < w) s = '0' + s; return s; };
+        var v2 = node.version === 2;
+        live.push({ iface: name, group: n, version: v2 ? 2 : 1, state: 'Init', changes: 0, lastChange: ctx.clock.now(), vip: cfg.ip,
+          vmac: v2 ? '0000.0c9f.f' + hex(n, 3) : '0000.0c07.ac' + hex(n, 2), priority: cfg.priority, configured: cfg.priority, active: null, standby: null, down: [] });
+      });
+    });
+    return live;
+  }
+
   function sorted(ctx) {
-    return ctx.lab.hsrpGroups().slice().sort(function (a, b) {
+    return withInit(ctx).sort(function (a, b) {
       var ia = modelConfig.listInterfaceNames(ctx.profile).indexOf(a.iface), ib = modelConfig.listInterfaceNames(ctx.profile).indexOf(b.iface);
       return ia !== ib ? ia - ib : a.group - b.group;
     });
