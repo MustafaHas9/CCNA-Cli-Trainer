@@ -89,7 +89,7 @@ CT.define('content/labs/exam-services', [], function () {
     },
     tasks: [
       { text: 'ACL 100 on R1, inbound on G0/0: PC1\'s LAN may not use HTTP (TCP 80) to the server. Everything else is allowed.',
-        checks: [flow('PC1', '10.3.0.100', 'tcp', 80, 'deny', 'PC1 HTTP to the server is blocked'), flow('PC1', '10.3.0.100', 'tcp', 443, 'permit', 'PC1 HTTPS is allowed'), ping('PC1', '10.3.0.100', 'PC1 can still ping the server')], hint: 'Remember the implicit deny at the end.' },
+        checks: [flow('PC1', '10.3.0.100', 'tcp', 80, 'deny', 'PC1 HTTP to the server is blocked'), flow('PC1', '10.3.0.100', 'tcp', 443, 'permit', 'PC1 HTTPS is allowed'), ping('PC1', '10.3.0.100', 'PC1 can still ping the server')], hint: 'Remember the implicit deny at the end. A port after the source address matches the source port; the web server\'s port goes after the destination address.' },
       { text: 'ACL 10 on R2: block the whole 10.2.0.0/24 LAN from reaching the server LAN, placed as close to the destination as possible.',
         checks: [{ rule: 'ping', from: 'PC2', to: '10.3.0.100', expect: 'fail', label: 'PC2 cannot ping the server' }, match('R2', 'ip access-group 10 out', 'ACL 10 is applied outbound'), ping('PC1', '10.3.0.100', 'PC1 can still ping the server')] },
       { text: 'Check the match counters.', checks: [ran('R1', 'show access-lists')] },
