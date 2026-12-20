@@ -86,7 +86,14 @@ CT.define('engine/config-loader', ['engine/tokenizer', 'engine/matcher', 'engine
         clock: null,
         out: { print: function () {}, lines: function () {} },
         lab: null,
-        enterMode: function (id, modeContext) { modeStack.push({ modeId: id, context: modeContext || null }); },
+        enterMode: function (id, modeContext) {
+          modeStack.push({ modeId: id, context: modeContext || null });
+          // A VLAN interface is created shut, and a config dump never says "no shutdown": unshut it here.
+          // Its own "shutdown" line, if it has one, comes after and shuts it again.
+          if (opts && opts.baseline === 'all-up' && modeContext && modeContext.interfaces) {
+            modeContext.interfaces.forEach(function (name) { device.running.interfaces[name].shutdown = false; });
+          }
+        },
         exitMode: function () { if (modeStack.length) modeStack.pop(); },
         endConfig: function () { modeStack = []; },
         configChanged: function () {},

@@ -1,11 +1,11 @@
 // src/app/main.js — composition root: single-router sandbox with saved state (ARCHITECTURE §4.1, §7). [P1-01, P1-14, P1-15]
 CT.define('app/main', [
-  'app/lab-catalog', 'ui/views/labs-view', 'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
+  'app/lab-catalog', 'app/lab-progress', 'ui/views/labs-view', 'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
   'model/lab', 'content/presets/lab-full', 'devices/cisco-2911', 'devices/cisco-2960', 'devices/cisco-3560',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
   'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog', 'ui/appearance',
   'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view', 'ui/views/exam-view', 'challenge/exam'
-], function (labCatalog, labsView, plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
+], function (labCatalog, labProgress, labsView, plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
   session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, appearance, challengeEnv, challengeArea, dom, progressView, examView, examLib) {
   'use strict';
 
@@ -68,6 +68,7 @@ CT.define('app/main', [
     var currentView = 'sandbox';
     var navs = {};
     function showView(name) {
+      if (currentView === 'labs' && name !== 'labs') labs.save();
       currentView = name;
       Object.keys(hosts).forEach(function (k) { hosts[k].hidden = k !== name; });
       navs.sandbox.setActive(name === 'sandbox');
@@ -105,7 +106,12 @@ CT.define('app/main', [
     });
     var labs = labsView.create(hosts.labs, {
       labs: labCatalog.collect(),
-      open: function (lab) { return labCatalog.open(lab, { env: env, clock: clock, settings: state.settings }); },
+      open: function (lab, work) { return labCatalog.open(lab, { env: env, clock: clock, settings: state.settings, saved: work }); },
+      capture: function (handle) {
+        var work = labProgress.capture(handle, env.registry);
+        return { devices: work.devices, touched: labProgress.touched(work) };
+      },
+      records: labProgress.store(persist),
       snapshot: labCatalog.snapshot,
       grade: function (handle) { return labCatalog.grade(handle, env); },
       shell: shell,
@@ -205,6 +211,7 @@ CT.define('app/main', [
     // After an import the restored data is already saved; the live lab must not overwrite it on the way out.
     function flushNow() {
       if (skipUnloadGuard) return;
+      labs.save();
       syncLab();
       persist.flush();
     }

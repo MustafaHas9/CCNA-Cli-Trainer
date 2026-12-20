@@ -107,7 +107,7 @@ CT.define('app/actions', ['engine/running-config', 'engine/config-loader', 'stor
     var progress = Object.assign({}, persist.get('progress').challenges);
     var next = srs.applyAttempt(progress[copy.challengeId] || null, copy);
     if (next) progress[copy.challengeId] = next;
-    persist.set('progress', { challenges: progress });
+    persist.set('progress', Object.assign({}, persist.get('progress'), { challenges: progress }));
   }
 
   // 'New' until a pass or give-up; then Due / Passed / Mastered by the review schedule.

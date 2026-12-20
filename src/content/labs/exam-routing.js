@@ -22,7 +22,7 @@ CT.define('content/labs/exam-routing', [], function () {
     start: 'R1', devices: [pc('PC1', 180, 140, '.70/26'), dev('R1', '2911', 450, 140), pc('PC2', 720, 140, '.140/27')],
     links: [['R1 GigabitEthernet0/0', 'PC1 GigabitEthernet0/0'], ['R1 GigabitEthernet0/1', 'PC2 GigabitEthernet0/0']],
     zones: [{ x: 90, y: 40, w: 230, h: 175, color: 'green', label: '192.168.10.64/26' }, { x: 580, y: 40, w: 230, h: 175, color: 'yellow', label: '192.168.10.128/27' },
-      { x: 115, y: 225, w: 180, h: 44, color: 'green', label: '2001:DB8:1:1::/64' }, { x: 605, y: 225, w: 180, h: 44, color: 'yellow', label: '2001:DB8:1:2::/64' }],
+      { x: 90, y: 248, w: 180, h: 44, color: 'green', label: '2001:DB8:1:1::/64' }, { x: 630, y: 248, w: 180, h: 44, color: 'yellow', label: '2001:DB8:1:2::/64' }],
     setup: { PC1: host('192.168.10.70', '192.168.10.65', '255.255.255.192'), PC2: host('192.168.10.140', '192.168.10.129', '255.255.255.224') },
     tasks: [
       { text: 'Address R1 G0/0 and G0/1 with the first usable address of each subnet and enable both.', checks: [ip('R1', 'g0/0', '192.168.10.65', '255.255.255.192'), ip('R1', 'g0/1', '192.168.10.129', '255.255.255.224'), ping('PC1', '192.168.10.140', 'PC1 can ping PC2')], hint: 'A /26 has blocks of 64 and a /27 blocks of 32.' },

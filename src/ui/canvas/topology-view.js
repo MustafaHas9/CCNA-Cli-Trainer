@@ -60,7 +60,7 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons', 'ui/canvas/la
       svg.setAttribute('viewBox', x + ' ' + y + ' ' + w + ' ' + h);
 
       plan.zones.forEach(function (z) {
-        svg.appendChild(icons.el('rect', { class: 'ct-zone ct-zone-' + z.color, x: z.box.x, y: z.box.y, width: z.box.w, height: z.box.h, rx: 8 }));
+        svg.appendChild(icons.el('rect', { class: 'ct-zone ct-zone-' + z.color, x: z.box.x, y: z.box.y, width: z.box.w, height: z.box.h, rx: 18 }));
       });
       plan.links.forEach(function (l) {
         var g = icons.el('g', { class: 'ct-link-group', 'data-id': l.id });
@@ -76,8 +76,9 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons', 'ui/canvas/la
       });
       plan.pills.forEach(function (p) {
         svg.appendChild(icons.el('rect', { class: 'ct-pill ct-zone-' + p.color, x: p.box.x, y: p.box.y, width: p.box.w, height: p.box.h, rx: p.box.h / 2 }));
-        // Centred both ways on the middle of the pill.
-        svg.appendChild(icons.el('text', { class: 'ct-pill-label', x: p.box.x + p.box.w / 2, y: p.box.y + p.box.h / 2, 'text-anchor': 'middle', 'dominant-baseline': 'central' }, p.label));
+        // Centred on the pill. The baseline sits a third of the text size below the middle, which centres capitals and
+        // digits ("dominant-baseline: central" leaves this monospace font visibly low).
+        svg.appendChild(icons.el('text', { class: 'ct-pill-label', x: p.box.x + p.box.w / 2, y: p.box.y + p.box.h / 2 + 4.3, 'text-anchor': 'middle' }, p.label));
       });
     }
 
