@@ -3,10 +3,10 @@ CT.define('app/main', [
   'app/lab-catalog', 'ui/views/labs-view', 'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
   'model/lab', 'content/presets/lab-full', 'devices/cisco-2911', 'devices/cisco-2960', 'devices/cisco-3560',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
-  'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog',
+  'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog', 'ui/appearance',
   'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view', 'ui/views/exam-view', 'challenge/exam'
 ], function (labCatalog, labsView, plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
-  session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, challengeEnv, challengeArea, dom, progressView, examView, examLib) {
+  session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, appearance, challengeEnv, challengeArea, dom, progressView, examView, examLib) {
   'use strict';
 
   function bannerFor(ev) {
@@ -29,6 +29,8 @@ CT.define('app/main', [
     var persist = persistLib.create({ storage: storageLib.create(), appVersion: version.version });
     var loaded = persist.load();
     var state = stateLib.create(persist.get('settings'));
+    function look(settings) { appearance.apply(settings, document.documentElement); }
+    look(state.settings);
     var registry = plugins.collect();
     var clock = clockLib.createRealClock();
     var lab = labLib.createFromPreset(preset, { 'cisco-2911': cisco2911, 'cisco-2960': cisco2960, 'cisco-3560': cisco3560 });
@@ -188,8 +190,10 @@ CT.define('app/main', [
     shell.addButton('Settings', function () {
       settingsDialog.open(shell.overlayHost, {
         settings: state.settings,
+        onPreview: look,
         onSave: function (next) {
           state.settings = next;
+          look(next);
           persist.set('settings', next);
           sessions.forEach(function (t) { actions.applySettings(state, t.session); });
           persist.flush();

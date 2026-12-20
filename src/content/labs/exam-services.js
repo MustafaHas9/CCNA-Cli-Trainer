@@ -27,14 +27,14 @@ CT.define('content/labs/exam-services', [], function () {
       { text: 'On R1, exclude 192.168.2.1-192.168.2.10 and create pool LAN for 192.168.2.0/24 with default router 192.168.2.1 and DNS 8.8.8.8.',
         checks: [match('R1', 'ip dhcp excluded-address 192\\.168\\.2\\.1 192\\.168\\.2\\.10', 'Addresses .1-.10 are excluded'), has('R1', 'network 192.168.2.0 255.255.255.0', 'ip dhcp pool LAN', 'Pool LAN has the network'), has('R1', 'default-router 192.168.2.1', 'ip dhcp pool LAN', 'Pool LAN has the default router'), has('R1', 'dns-server 8.8.8.8', 'ip dhcp pool LAN', 'Pool LAN has the DNS server')] },
       { text: 'Configure R2 to relay the LAN\'s DHCP requests to R1.', checks: [has('R2', 'ip helper-address 10.0.12.1', 'interface GigabitEthernet0/1')], hint: 'The command goes on the interface that hears the broadcasts.' },
-      { text: 'Make PC1 request its address by DHCP.\nOn PC1: interface G0/0.', checks: [has('PC1', 'ip address dhcp', 'interface GigabitEthernet0/0')], hint: 'Then look at "show ip dhcp binding" on R1.' },
+      { text: 'Make PC1 request its address by DHCP.\nUse the Command Prompt on PC1.', checks: [has('PC1', 'ip address dhcp', 'interface GigabitEthernet0/0')], hint: 'Then look at "show ip dhcp binding" on R1.' },
       { text: 'Make R1 an NTP server (stratum 3) and point R2 at it.', checks: [has('R1', 'ntp master 3'), has('R2', 'ntp server 10.0.12.1'), { rule: 'ntp.synced', device: 'R2' }] },
       { text: 'Which message does a DHCP client send first?', question: { choices: ['Offer', 'Discover', 'Request', 'Ack'], answer: 1, explain: 'The order is Discover, Offer, Request, Ack.' } }
     ],
     solution: {
       R1: conf(['ip dhcp excluded-address 192.168.2.1 192.168.2.10', 'ip dhcp pool LAN', 'network 192.168.2.0 255.255.255.0', 'default-router 192.168.2.1', 'dns-server 8.8.8.8', 'exit', 'ntp master 3']),
       R2: conf(['interface g0/1', 'ip helper-address 10.0.12.1', 'exit', 'ntp server 10.0.12.1']),
-      PC1: conf(['interface g0/0', 'ip address dhcp'])
+      PC1: ['ipconfig /renew']
     }
   };
   var labAccess = {

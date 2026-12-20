@@ -231,6 +231,8 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
 
       var facade = {
         renderRunning: function () { return runningConfig.render(device.profile, device.running, specsList()); },
+        ifaceMac: function (port) { return arp.ifaceMac(device, port); },
+        isHost: function (deviceId) { return lab.devices[deviceId].profile.model === 'pc'; },
         derived: function () { return derive.deriveLab(lab)[id]; },
         iface: function (name) { return derive.deriveLab(lab)[id][name]; },
         // ping: plan the replies (no side effects), then commit the ARP entries and duplicate-address logs.

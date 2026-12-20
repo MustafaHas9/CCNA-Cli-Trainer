@@ -2,8 +2,8 @@
 CT.define('engine/session', [
   'engine/tokenizer', 'engine/matcher', 'engine/help', 'engine/complete',
   'engine/errors', 'engine/line-editor', 'engine/history', 'engine/jobs', 'engine/context',
-  'engine/pager', 'engine/pipe', 'engine/running-config', 'util/hash', 'model/config', 'model/aaa', 'util/time'
-], function (tokenizer, matcher, help, complete, errors, editorLib, historyLib, jobs, context, pager, pipeLib, runningConfig, hash, modelConfig, aaaModel, timeUtil) {
+  'engine/pager', 'engine/pipe', 'engine/running-config', 'util/hash', 'model/config', 'model/aaa', 'util/time', 'engine/windows-shell'
+], function (tokenizer, matcher, help, complete, errors, editorLib, historyLib, jobs, context, pager, pipeLib, runningConfig, hash, modelConfig, aaaModel, timeUtil, windows) {
   'use strict';
 
   // opts: { device, registry: {roots, modes, paramTypes, specsById}, clock, deviceKind, hooks, lab }
@@ -13,6 +13,7 @@ CT.define('engine/session', [
     var clock = opts.clock;
     var deviceKind = opts.deviceKind;
     var hooks = opts.hooks || {};
+    var isPc = device.profile.model === 'pc'; // a Windows Command Prompt, not an IOS console
     // Phase 2's app/lab-controller.js will pass a real multi-device facade (CDP, ping, ARP...).
     // Until then, give every session a single-device fallback so "show running-config" works
     // (P1-10; ARCHITECTURE §6.13's ctx.lab.renderRunning()) without touching that later layer now.
@@ -63,6 +64,7 @@ CT.define('engine/session', [
     function isInConfig() { return state.configStack.length > 0; }
     function hostname() { return device.running.hostname; }
     function promptText() {
+      if (isPc) return windows.PROMPT;
       var context = currentModeContext();
       return hostname() + (context && context.promptSuffix || registry.modes[currentModeId()].promptSuffix);
     }
@@ -114,7 +116,7 @@ CT.define('engine/session', [
     }
     function scheduleIdleTimer() {
       clearIdleTimer();
-      if (!state.settings.honorExecTimeout) return;
+      if (isPc || !state.settings.honorExecTimeout) return;
       var line = device.running.lines['con 0'];
       var et = (line && line.execTimeout) || [10, 0];
       var ms = et[0] * 60000 + et[1] * 1000;
@@ -160,6 +162,7 @@ CT.define('engine/session', [
     // Busy sessions (paging, a prompt awaiting an answer, a running job) hold it until that ends.
     function deliver(text) {
       record(text);
+      if (isPc) return; // IOS console messages have no place in a Command Prompt
       if (state.pendingReturn) { write('\n' + text + '\n'); return; }
       if (state.paging || state.awaiting || (state.activeJob && state.activeJob.active())) {
         state.pendingMessages.push(text);
@@ -176,6 +179,7 @@ CT.define('engine/session', [
     function attach(attachOpts) {
       if (state.attached) return;
       state.attached = true;
+      if (isPc) { write(windows.BANNER.replace('{host}', hostname())); showPrompt(); return; }
       if (attachOpts && attachOpts.skipBanner) {
         // startMode lets a challenge open the console already in privileged EXEC or global configuration.
         var start = attachOpts.startMode;
@@ -478,6 +482,33 @@ CT.define('engine/session', [
       runOk(resolved, raw, tok.pipe);
     }
 
+    // ---- Command Prompt (lab PCs) ----
+    function submitWindows(raw) {
+      write(raw + '\n');
+      if (!raw.trim()) { showPrompt(); return; }
+      historyLib.push(state.histories.exec, raw);
+      var command = windows.resolve(raw);
+      // Lab checks count "ping" and "arp -a" as their IOS equivalents.
+      if (command.logAs) device.runtime.commandLog.push({ specId: command.logAs, negated: false, raw: raw, modeId: 'user-exec', at: clock.now() });
+      var cleared = false;
+      var shellEnv = {
+        device: device, lab: lab,
+        print: function (text) { write(text + '\n'); },
+        clear: function () { state.screenText = ''; cleared = true; },
+        changed: function () { if (hooks.configChanged) hooks.configChanged(device, 'config', logMessage); },
+        macOf: function (port) { return lab.ifaceMac(port); },
+        isHost: function (id) { return lab.isHost(id); }
+      };
+      var handler = command.generator ? function* () { yield* command.run(shellEnv); } : function () { command.run(shellEnv); };
+      state.activeJob = jobs.run(handler, { clock: clock, session: publicSessionForCtx() }, function (err) {
+        state.activeJob = null;
+        if (err && err.name !== 'Interrupt') write('Internal error (' + (err.message || err) + ')\n');
+        state.pendingMessages = [];
+        if (cleared) state.screenText = '';
+        showPrompt();
+      });
+    }
+
     // ---- submit (Enter) ----
     function submit() {
       if (state.paging) { continuePaging('line'); return; }
@@ -502,6 +533,13 @@ CT.define('engine/session', [
 
       clearIdleTimer();
       var raw = state.editor.buffer;
+      if (isPc) {
+        // One command at a time: Enter waits until the running one finishes or is stopped with Ctrl+C.
+        if (state.activeJob && state.activeJob.active()) return;
+        state.editor = editorLib.clear();
+        submitWindows(raw);
+        return;
+      }
       write(raw + '\n');
       state.editor = editorLib.clear();
 
@@ -549,7 +587,7 @@ CT.define('engine/session', [
     }
 
     function tabKey() {
-      if (!editable()) return;
+      if (!editable() || isPc) return;
       var result = complete.complete(env(state.editor.buffer), currentModeId(), state.editor.buffer);
       if (result == null) return 'bell';
       state.editor = editorLib.setBuffer(result);
@@ -564,6 +602,7 @@ CT.define('engine/session', [
 
     function helpKey() {
       if (!editable()) return;
+      if (isPc) { insertChar('?'); return; }
       var buffer = state.editor.buffer;
       var tok = tokenizer.tokenize(buffer);
       var modeId = currentModeId();
@@ -599,6 +638,7 @@ CT.define('engine/session', [
 
     function controlCKey() {
       if (!editable()) return;
+      if (isPc && state.activeJob && state.activeJob.active()) { state.activeJob.interrupt(); return; }
       write(state.editor.buffer + '^C\n');
       state.editor = editorLib.clear();
       showPrompt();
@@ -633,6 +673,7 @@ CT.define('engine/session', [
     }
 
     return {
+      shell: isPc ? 'windows' : 'ios',
       attach: attach,
       deliver: deliver,
       reboot: reboot,

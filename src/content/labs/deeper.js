@@ -41,12 +41,12 @@ CT.define('content/labs/deeper', [], function () {
     setup: { PC1: iface('g0/0', '10.0.0.11'), PC2: iface('g0/0', '10.0.0.12'), PC3: iface('g0/0', '10.0.0.13') },
     tasks: [
       { text: 'Look at SW1\'s MAC address table before sending anything.', checks: [ran('SW1', 'show mac address-table')] },
-      { text: 'From PC1, ping PC2 and PC3, then look at PC1\'s ARP table.', checks: [ran('PC1', 'ping 10.0.0.12'), ran('PC1', 'show arp')] },
+      { text: 'From PC1, ping PC2 and PC3, then look at PC1\'s ARP table.', checks: [ran('PC1', 'ping 10.0.0.12'), ran('PC1', 'show arp')], hint: 'On a Windows PC the ARP table is "arp -a".' },
       { text: 'A frame arrives for a MAC address the switch has not learned. What does it do?', question: { choices: ['Drops it', 'Floods it out all other ports in the VLAN', 'Sends it to the router', 'Sends it back'], answer: 1, explain: 'Unknown unicast is flooded.' } },
       { text: 'Which address does a switch learn from a frame?', question: { choices: ['Destination MAC', 'Source MAC', 'Source IP', 'Destination IP'], answer: 1, explain: 'The source MAC is recorded against the port it arrived on.' } },
       { text: 'What is the default MAC ageing time?', question: { choices: ['30 seconds', '60 seconds', '300 seconds', '4 hours'], answer: 2, explain: '300 seconds. Four hours is the default ARP timeout on Cisco devices.' } }
     ],
-    solution: { SW1: ['show mac address-table'], PC1: ['ping 10.0.0.12', 'show arp'] }
+    solution: { SW1: ['show mac address-table'], PC1: ['ping 10.0.0.12', 'arp -a'] }
   };
 
   var labLogging = {

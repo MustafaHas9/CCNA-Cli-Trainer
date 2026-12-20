@@ -177,6 +177,7 @@ CT.define('sim/ping', ['sim/l2-domain', 'sim/arp', 'sim/routing', 'sim/nat', 'si
     var last = there.hops[there.hops.length - 1];
     var replier = there.ok ? last.to.device : (there.denied ? there.denied.device : there.noRouteAt);
     var replyFrom = there.ok ? there.pkt.dst : last.to.ip; // after NAT, the inside local address answers
+    result.replyFrom = replyFrom;
     // The reply goes to the source address as the far end saw it, which is the translated one when NAT rewrote it.
     var back = walk(lab, derived, replier, there.pkt.src, { proto: 'icmp', icmp: there.ok ? 'echo-reply' : 'unreachable', src: replyFrom }, nat);
     result.hits = result.hits.concat(back.hits);
