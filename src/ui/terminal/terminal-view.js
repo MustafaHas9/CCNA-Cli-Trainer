@@ -15,7 +15,7 @@ CT.define('ui/terminal/terminal-view', ['ui/dom'], function (dom) {
   }
 
   function create(root, session) {
-    var wrap = dom.h('div', { className: 'ct-terminal-wrap' });
+    var wrap = dom.h('div', { className: 'ct-terminal-wrap' + (session.shell === 'windows' ? ' ct-terminal-windows' : '') });
     var screen = dom.h('pre', { className: 'ct-screen' });
     var committedSpan = dom.h('span', { className: 'ct-committed' });
     var beforeCursorSpan = dom.h('span', { className: 'ct-input-before' });

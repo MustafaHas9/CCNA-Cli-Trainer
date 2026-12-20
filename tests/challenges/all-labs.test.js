@@ -5,7 +5,7 @@ CT.define('tests/challenges/all-labs.test', [
   'use strict';
 
   var env = challengeEnv.collect();
-  var CLI_ERROR = /^(% (Invalid|Incomplete|Ambiguous|Unrecognized|Bad|Trainer)|Bad mask|% \S+ overlaps with)/m;
+  var CLI_ERROR = /^(% (Invalid|Incomplete|Ambiguous|Unrecognized|Bad|Trainer)|Bad mask|% \S+ overlaps with|'.*' is not recognized)/m;
 
   function open(lab) {
     var inst = catalog.instantiate(lab, env);
@@ -15,7 +15,12 @@ CT.define('tests/challenges/all-labs.test', [
   }
 
   function solve(h, lab) {
-    Object.keys(lab.solution).forEach(function (role) { h.type(role, ['enable'].concat(lab.solution[role]).join('\n') + '\n'); h.advance(3000); });
+    var pcs = lab.devices.filter(function (d) { return d.model === 'pc'; }).map(function (d) { return d.name; });
+    Object.keys(lab.solution).forEach(function (role) {
+      // A PC is a Command Prompt: no "enable", and each command finishes before the next is typed.
+      if (pcs.indexOf(role) === -1) { h.type(role, ['enable'].concat(lab.solution[role]).join('\n') + '\n'); h.advance(3000); return; }
+      lab.solution[role].forEach(function (line) { h.type(role, line + '\n'); h.advance(10000); });
+    });
     h.advance(60000);
   }
 

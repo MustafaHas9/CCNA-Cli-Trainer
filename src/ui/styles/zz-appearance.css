@@ -1,0 +1,70 @@
+/* src/ui/styles/zz-appearance.css — user-selectable terminal, canvas and icon looks. Sorts last so it wins. [P1-15] */
+
+/* ---- terminal ---- */
+:root[data-terminal="dark"] { --term-bg: #16191d; --term-fg: #e6e9ec; --term-bar: #22272d; --term-muted: #9aa5b1; --term-line: #333a42; }
+:root[data-terminal="green"] { --term-bg: #05100a; --term-fg: #4cf07a; --term-bar: #0c1f13; --term-muted: #6fbf88; --term-line: #1d3a27; }
+:root[data-terminal="amber"] { --term-bg: #120c02; --term-fg: #ffbf40; --term-bar: #221804; --term-muted: #c99a48; --term-line: #3d2d0b; }
+:root:not([data-terminal="light"]) .ct-terminal-wrap { background: var(--term-bg); }
+:root:not([data-terminal="light"]) .ct-terminal-wrap::before { background: var(--term-bar); color: var(--term-muted); border-bottom-color: var(--term-line); }
+:root:not([data-terminal="light"]) .ct-screen { background: var(--term-bg); color: var(--term-fg); color-scheme: dark; }
+:root:not([data-terminal="light"]) .ct-cursor { box-shadow: inset 0 0 0 1px var(--term-fg); }
+:root:not([data-terminal="light"]) .ct-terminal-wrap:focus-within .ct-cursor { background: var(--term-fg); color: var(--term-bg); box-shadow: none; }
+:root[style*="--term-size"] .ct-screen { font-size: var(--term-size); }
+
+/* ---- canvas background ---- */
+:root[data-canvas="grid"] .ct-canvas-host {
+  background-image: linear-gradient(#e3e7eb 1px, transparent 1px), linear-gradient(90deg, #e3e7eb 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-canvas="dots"] .ct-canvas-host {
+  background-image: radial-gradient(#b9c1c9 1.2px, transparent 1.3px);
+  background-size: 20px 20px;
+}
+:root[data-canvas^="dark"] .ct-canvas-host { background-color: #1b2027; border-color: #333a42; }
+:root[data-canvas="darkgrid"] .ct-canvas-host {
+  background-image: linear-gradient(#2b323b 1px, transparent 1px), linear-gradient(90deg, #2b323b 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+:root[data-canvas^="dark"] .ct-link { stroke: #c5ccd4; }
+:root[data-canvas^="dark"] .ct-device-label,
+:root[data-canvas^="dark"] .ct-port-label,
+:root[data-canvas^="dark"] .ct-caption,
+:root[data-canvas^="dark"] .ct-zone-label,
+:root[data-canvas^="dark"] .ct-pill-label { fill: #eef1f4; stroke: #1b2027; }
+:root[data-canvas^="dark"] .ct-zone-label,
+:root[data-canvas^="dark"] .ct-pill-label { stroke: none; }
+:root[data-canvas^="dark"] .ct-device-active .ct-device-label { fill: #6cc4f0; }
+:root[data-canvas^="dark"] .ct-light { stroke: #1b2027; }
+:root[data-canvas^="dark"] .ct-zone-green { fill: #1e3a26; }
+:root[data-canvas^="dark"] .ct-zone-yellow { fill: #3b3516; }
+:root[data-canvas^="dark"] .ct-zone-orange { fill: #42291a; }
+:root[data-canvas^="dark"] .ct-zone-purple { fill: #31264a; }
+:root[data-canvas^="dark"] .ct-zone-blue { fill: #1c3248; }
+:root[data-canvas^="dark"] .ct-device:hover .ct-icon-halo,
+:root[data-canvas^="dark"] .ct-device-active .ct-icon-halo,
+:root[data-canvas^="dark"] .ct-device:focus-visible .ct-icon-halo { fill: #24445c; stroke: #4aa8e0; }
+
+/* ---- device icons ---- */
+:root[data-icons="teal"] { --icon-body: #0f8a80; --icon-top: #2bb0a4; --icon-edge: #07524c; }
+:root[data-icons="green"] { --icon-body: #3d8b37; --icon-top: #5fb257; --icon-edge: #225320; }
+:root[data-icons="purple"] { --icon-body: #6b4ea8; --icon-top: #8b6fc7; --icon-edge: #3f2c6b; }
+:root[data-icons="slate"] { --icon-body: #56636f; --icon-top: #78868f; --icon-edge: #2f3840; }
+.ct-icon-body { fill: var(--icon-body, #1f7fa8); stroke: var(--icon-edge, #0b4f6c); }
+.ct-icon-top { fill: var(--icon-top, #3a9bc4); stroke: var(--icon-edge, #0b4f6c); }
+
+/* ---- labels and lights ---- */
+:root[data-showportlabels="off"] .ct-port-label { display: none; }
+:root[data-showlinklights="off"] .ct-light { display: none; }
+
+/* ---- lab PCs: a Windows Command Prompt, black whatever the IOS terminal theme is ---- */
+:root .ct-terminal-wrap.ct-terminal-windows { background: #0c0c0c; }
+:root .ct-terminal-wrap.ct-terminal-windows::before {
+  content: "C:\\  Command Prompt";
+  background: #2b2b2b;
+  color: #f2f2f2;
+  border-bottom-color: #2b2b2b;
+  font-family: var(--ui-font);
+}
+:root .ct-terminal-windows .ct-screen { background: #0c0c0c; color: #cccccc; font-family: "Cascadia Mono", Consolas, "Liberation Mono", monospace; }
+:root .ct-terminal-windows .ct-cursor { box-shadow: inset 0 0 0 1px #cccccc; }
+:root .ct-terminal-windows:focus-within .ct-cursor { background: #cccccc; color: #0c0c0c; box-shadow: none; }
