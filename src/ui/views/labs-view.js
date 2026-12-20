@@ -115,6 +115,9 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
         { content: work, overlayHost: deps.shell.overlayHost, setAbortVisible: deps.shell.setAbortVisible, onAbort: function (fn) { abortHandler = fn; } },
         {
           showResets: false,
+          tightDiagram: true,
+          // The panel takes the diagram's shape: its height follows the picture's aspect (see --topo-h in zlabs.css).
+          onDiagramFit: function (w, h) { labEl.style.setProperty('--topo-aspect', String(h / w)); labEl.style.setProperty('--topo-vh', String(Math.round(h))); },
           terminals: c.handle.runtime.entries.map(function (e) { return { id: e.id, title: function () { return e.device.running.hostname; }, session: e.session }; }),
           snapshot: function () { return deps.snapshot(c.handle); }
         }

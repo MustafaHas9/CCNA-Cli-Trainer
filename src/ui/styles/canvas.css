@@ -91,3 +91,6 @@
   .ct-sandbox > .ct-tabs { grid-column: 2; grid-row: 1; }
   .ct-sandbox > .ct-panes { grid-column: 2; grid-row: 2; }
 }
+/* A tight diagram (labs) is centred in its panel and scales up to the panel, but never past its own scale cap. */
+.ct-canvas-tight { display: grid; place-items: center; overflow: hidden; }
+.ct-topology-tight { width: 100%; height: 100%; }

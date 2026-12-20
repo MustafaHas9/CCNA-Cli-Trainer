@@ -165,7 +165,8 @@ CT.define('model/config', [], function () {
       ip: null,
       speed: 'auto',
       duplex: 'auto',
-      cdp: true
+      cdp: true,
+      lldp: { transmit: true, receive: true }
     };
     if (typeDef && (typeDef.kind === 'routed' || typeDef.kind === 'loopback')) cfg.ospf = defaultOspf();
     if (typeDef && typeDef.kind === 'routed') { cfg.accessGroup = defaultAccessGroup(); cfg.nat = null; cfg.dhcp = { client: false, helpers: [] }; cfg.hsrp = defaultHsrp(); cfg.vrrp = defaultFhrp(); cfg.glbp = defaultFhrp(); cfg.servicePolicy = { input: null, output: null }; cfg.bandwidth = null; cfg.delay = null; } // nat: 'inside' | 'outside'
@@ -201,6 +202,7 @@ CT.define('model/config', [], function () {
       ntp: { servers: [], master: null },
       snmp: { communities: [], location: null, contact: null, hosts: [], traps: false },
       cdp: { run: true, timer: 60, holdtime: 180 },
+      lldp: { run: false, timer: 30, holdtime: 120, reinit: 2 }, // LLDP is off until "lldp run" (unlike CDP)
       interfaces: {},
       lines: {}
     };

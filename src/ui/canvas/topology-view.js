@@ -7,15 +7,20 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons', 'ui/canvas/la
   var MIN_WIDTH = 760;
   var MIN_HEIGHT = 260;
   var MARGIN = 14;
+  var MAX_SCALE = 2.1; // a tight diagram is never drawn more than this many times its own size
   // Link lights differ by shape as well as colour: up points up, down and shut-down point down.
   var LIGHT_TEXT = { up: 'Link up', down: 'Link down', admin: 'Administratively down' };
 
+  // handlers: { onSelect(id), tight, onFit(width, height) }. A tight diagram is framed on its own content (no minimum frame),
+  //           so it can fill its panel; onFit reports that frame so the panel can take a matching shape.
   // snapshot: { devices: [{ id, label, kind, x, y, caption? }], zones?: [{ x, y, w, h, color, label }],
   //             links: [{ id, a: { device, port, light }, b: { ... } }] }   light: 'up' | 'down' | 'admin'
   function create(host, handlers) {
     var svg = icons.el('svg', { class: 'ct-topology', role: 'img', 'aria-label': 'Network topology' });
     host.appendChild(svg);
     var activeId = null;
+    var tight = !!(handlers && handlers.tight);
+    if (tight) { host.classList.add('ct-canvas-tight'); svg.classList.add('ct-topology-tight'); }
 
     function drawLight(state, at) {
       var d = state === 'up' ? 'M0 -7 L7 5 L-7 5 Z' : 'M0 7 L7 -5 L-7 -5 Z';
@@ -54,9 +59,16 @@ CT.define('ui/canvas/topology-view', ['ui/dom', 'ui/canvas/icons', 'ui/canvas/la
       var y = b.y - MARGIN;
       var w = b.w + MARGIN * 2;
       var h = b.h + MARGIN * 2;
-      // A small lab is centred in a minimum frame rather than blown up to fill the panel.
-      if (w < MIN_WIDTH) { x -= (MIN_WIDTH - w) / 2; w = MIN_WIDTH; }
-      if (h < MIN_HEIGHT) { y -= (MIN_HEIGHT - h) / 2; h = MIN_HEIGHT; }
+      if (tight) {
+        // Framed on its own content; the scale cap keeps a small lab from being blown up to fill the panel.
+        svg.style.maxWidth = Math.round(w * MAX_SCALE) + 'px';
+        svg.style.maxHeight = Math.round(h * MAX_SCALE) + 'px';
+        if (handlers.onFit) handlers.onFit(w, h);
+      } else {
+        // A small lab is centred in a minimum frame rather than blown up to fill the panel.
+        if (w < MIN_WIDTH) { x -= (MIN_WIDTH - w) / 2; w = MIN_WIDTH; }
+        if (h < MIN_HEIGHT) { y -= (MIN_HEIGHT - h) / 2; h = MIN_HEIGHT; }
+      }
       svg.setAttribute('viewBox', x + ' ' + y + ' ' + w + ' ' + h);
 
       plan.zones.forEach(function (z) {

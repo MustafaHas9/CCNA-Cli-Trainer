@@ -64,6 +64,7 @@ CT.define('challenge/view', [
       // One switch's EtherChannel groups.
       etherchannel: function (role) { return channel.compute(lab, derive.deriveLab(lab))[opts.deviceId(role)]; },
       cdpNeighbors: function (role) { return opts.facade(role).cdpNeighbors(); },
+      lldpNeighbors: function (role) { return opts.facade(role).lldpNeighbors(); },
       modeOf: function (role) { return opts.modeOf(role); },
       // The answer a player picked in a quiz challenge (index) or null.
       selectedChoice: function () { var v = opts.selected ? opts.selected() : null; return v === undefined ? null : v; }

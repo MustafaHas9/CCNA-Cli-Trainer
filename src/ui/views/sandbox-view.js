@@ -5,7 +5,7 @@ CT.define('ui/views/sandbox-view', [
   'use strict';
 
   // opts: { terminals: [{ id, title(): string, session }], snapshot(): topology snapshot (ui/canvas/topology-view),
-  //         onResetDevice(id, factory), onResetLab() }
+  //         onResetDevice(id, factory), onResetLab(), tightDiagram (frame the picture on its content), onDiagramFit(w, h) }
   function mount(shell, opts) {
     var root = dom.h('div', { className: 'ct-sandbox' });
     var canvasHost = dom.h('div', { className: 'ct-canvas-host' });
@@ -16,7 +16,7 @@ CT.define('ui/views/sandbox-view', [
     root.appendChild(panes);
     shell.content.appendChild(root);
 
-    var topology = topologyView.create(canvasHost, { onSelect: function (id) { activate(id); } });
+    var topology = topologyView.create(canvasHost, { onSelect: function (id) { activate(id); }, tight: !!opts.tightDiagram, onFit: opts.onDiagramFit });
     var entries = {};
     var activeId = null;
     var lastSnapshot = '';

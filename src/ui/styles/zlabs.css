@@ -8,7 +8,10 @@
 .ct-lab-card-title { flex: 1 1 auto; }
 .ct-lab-card .ct-badge-day { min-width: 92px; text-align: center; }
 
-.ct-lab { --info-w: clamp(320px, 21vw, 440px); --topo-h: 45vh; --topo-w: 33vw; height: 100%; display: flex; flex-direction: column; min-height: 0; }
+/* --topo-h: the panel is as tall as the diagram needs to span its width (--topo-aspect = height / width), never more than 2.1x
+   the picture's own height (--topo-vh), and between 30vh and a cap that leaves the terminal room: at least today's 45vh, up to 56vh
+   on taller screens. Dragging the splitter sets --topo-h inline and overrides all of this. */
+.ct-lab { --info-w: clamp(320px, 21vw, 440px); --topo-h: min(max(min(calc(100cqw * var(--topo-aspect, 0.42)), calc(var(--topo-vh, 260) * 2.1px)), 30vh), max(45vh, min(56vh, calc(100vh - 420px)))); --topo-w: 33vw; height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .ct-lab[hidden] { display: none; }
 .ct-lab.ct-lab-noinfo { --topo-w: 46vw; }
 .ct-lab-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -26,7 +29,7 @@
 .ct-task-lead { font-weight: 600; }
 .ct-task-item .ct-choice { display: block; width: 100%; margin: 4px 0; text-align: left; font-size: 13px; }
 .ct-lab-solution { margin-top: 8px; }
-.ct-lab-work { min-width: 0; min-height: 0; }
+.ct-lab-work { min-width: 0; min-height: 0; container-type: inline-size; }
 .ct-split-info, .ct-split-topo { background: transparent; border-radius: 3px; touch-action: none; }
 .ct-split-info { cursor: col-resize; }
 .ct-split-info:hover, .ct-split-topo:hover, .ct-split-info:focus-visible, .ct-split-topo:focus-visible { background: #8cc3dd; }
