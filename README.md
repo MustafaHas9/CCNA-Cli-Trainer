@@ -5,7 +5,7 @@ course. The build is one `.html` file you open in Microsoft Edge: no install, no
 
 ## Status
 
-Version 1.0.0. What works today:
+Version 1.0.0. Target exam: CCNA 200-301 v1.1. Plans are in [docs/ROADMAP.md](docs/ROADMAP.md). What works today:
 
 - Routing: `ip route` (next hop, exit interface, default and floating routes), `show ip route`, `traceroute`, and ping
   forwarded across routers.
@@ -72,8 +72,7 @@ Version 1.0.0. What works today:
   what you have mastered.
 - Your work is saved in the browser and restored on reload, with a Backup dialog (download, copy, import, merge).
 
-Not built yet: other routing protocols, and the later
-course days.
+Not built yet: see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 This is a recall aid, **not** a simulator: it computes state from configuration and does not model packets or
 protocols. Output follows Packet Tracer / IOS 15.x as closely as practical, but is not guaranteed identical.
@@ -98,7 +97,7 @@ node tools/check.js          # static checks (layering, headers, forbidden APIs)
 node tools/browser-test.js   # the same tests in headless Edge
 ```
 
-See [docs/BUILD.md](docs/BUILD.md) for how the single file is assembled.
+See [docs/BUILD.md](docs/BUILD.md) for how the single file is assembled and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code is organised.
 
 ## Saving your work
 
@@ -136,4 +135,8 @@ tests/         unit, transcript and browser tests    tools/     build, test and 
 
 Comments such as `IOS-BEHAVIOR §11.2` refer to private reference notes that are not part of this repository.
 
+- **Labs:** 18 exam-style labs in two groups (Exam CLI and Deeper understanding), each with a topology diagram, tasks that are
+  checked automatically, hints, a solution and multiple-choice questions. Each start varies addresses, VLAN ids and ports (a setting
+  turns it off), PCs open a Windows-style Command Prompt, and your work is saved per lab.
+- **Appearance:** terminal theme and size, diagram background, icon colour, port labels and link lights are in Settings.
 - **Mock exam**: an Exam tab builds a random multiple-choice exam from the quiz packs, with optional timer, topic breakdown and wrong-answer review.
