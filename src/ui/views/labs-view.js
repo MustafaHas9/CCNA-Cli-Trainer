@@ -49,6 +49,36 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
     var layout = { side: false, hidden: false };
     var taskList, scoreEl, timerEl, body, work;
 
+    // The ways a finish was not clean: [text]. Used by the list and by the lab header.
+    function doneFlags(d) {
+      var out = [];
+      if (d.overTime) out.push('Over time');
+      if (d.hints) out.push('Hint used');
+      if (d.solution) out.push('Solution viewed');
+      return out;
+    }
+
+    function clock(ms) {
+      var s = Math.floor(ms / 1000);
+      return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60);
+    }
+
+    // The badges in the lab header: finished, over time, hint used, solution viewed. Redrawn only when they change.
+    function renderFlags() {
+      var c = current;
+      if (!c || !c.flagsEl) return;
+      var elapsed = c.finished ? c.finished.elapsed : deps.now() - c.startedAt;
+      var over = c.finished ? c.finished.overTime : elapsed > c.lab.minutes * 60000;
+      var shown = [];
+      if (c.finished) shown.push(['ct-status-passed', '✓ Complete in ' + clock(c.finished.elapsed)]);
+      doneFlags({ overTime: over, hints: c.flags.hint, solution: c.flags.solution }).forEach(function (f) { shown.push(['ct-badge-warn', f]); });
+      var key = JSON.stringify(shown);
+      if (key === c.flagsKey) return;
+      c.flagsKey = key;
+      dom.clear(c.flagsEl);
+      shown.forEach(function (s) { add(c.flagsEl, 'span', 'ct-badge ' + s[0], s[1]); });
+    }
+
     function renderList() {
       dom.clear(listEl);
       GROUPS.forEach(function (g) {
@@ -63,7 +93,15 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
           add(card, 'span', 'ct-note', lab.tasks.length + ' tasks · ' + lab.minutes + ' min');
           add(card, 'span', 'ct-badge', ['', 'Easy', 'Medium', 'Hard'][lab.level]);
           var record = deps.records.get(lab.id);
-          if (record.work) add(card, 'span', 'ct-badge ct-status-due', 'In progress');
+          if (record.done) {
+            add(card, 'span', 'ct-badge ct-status-passed', 'Completed');
+            doneFlags(record.done).forEach(function (f) { var b = add(card, 'span', 'ct-badge ct-badge-warn', f); b.title = 'On the last completed run'; });
+          }
+          if (record.work) {
+            add(card, 'span', 'ct-badge ct-status-due', 'In progress');
+            var w = record.work;
+            doneFlags({ overTime: (w.elapsed || 0) > lab.minutes * 60000, hints: w.flags && w.flags.hint, solution: w.flags && w.flags.solution }).forEach(function (f) { add(card, 'span', 'ct-badge ct-badge-warn', f); });
+          }
           if (record.best !== undefined) add(card, 'span', 'ct-badge ct-status-passed', 'Best ' + record.best + '/' + lab.tasks.length);
           card.addEventListener('click', function () { openLab(lab); });
         });
@@ -72,15 +110,15 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
 
     // Keeps the open lab's configuration, answers and time, so closing the page loses nothing.
     function save() {
-      if (!current || !current.handle || labEl.hidden || host.hidden) return;
+      if (!current || !current.handle || labEl.hidden || host.hidden || current.finished) return;
       var work = deps.capture(current.handle);
       var answered = Object.keys(current.answers).length > 0;
       if (!current.restored && !answered && !work.touched) return;
       var elapsed = deps.now() - current.startedAt;
       var last = deps.records.get(current.lab.id).work;
-      var next = { devices: work.devices, answers: current.answers, elapsed: elapsed, seed: current.seed };
+      var next = { devices: work.devices, answers: current.answers, elapsed: elapsed, seed: current.seed, flags: current.flags };
       // The clock alone is not worth a write; it is stored along with the next real change or on leaving.
-      if (last && JSON.stringify([last.devices, last.answers]) === JSON.stringify([next.devices, next.answers]) && !current.leaving) return;
+      if (last && JSON.stringify([last.devices, last.answers, last.flags]) === JSON.stringify([next.devices, next.answers, next.flags]) && !current.leaving) return;
       deps.records.saveWork(current.lab.id, next);
     }
 
@@ -170,10 +208,18 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
           var d = add(li, 'details', 'ct-hint');
           add(d, 'summary', null, 'Hint');
           add(d, 'p', null, task.hint);
+          d.addEventListener('toggle', function () { if (d.open) { c.flags.hint = true; renderFlags(); } });
         }
       });
       scoreEl.textContent = graded ? 'Score ' + passed + '/' + c.lab.tasks.length : '';
       if (graded) deps.records.saveBest(c.lab.id, passed);
+      // Every task done after a Check lab: the lab is finished. Record how it went and stop being "in progress".
+      if (c.results && passed === c.lab.tasks.length && !c.finished) {
+        var spent = deps.now() - c.startedAt;
+        c.finished = { elapsed: spent, overTime: spent > c.lab.minutes * 60000 };
+        deps.records.saveDone(c.lab.id, { at: deps.now(), elapsed: spent, minutes: c.lab.minutes, overTime: c.finished.overTime, hints: c.flags.hint, solution: c.flags.solution });
+      }
+      renderFlags();
     }
 
     function openLab(base) {
@@ -185,6 +231,7 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       current = {
         lab: lab, seed: seed, handle: null, sandbox: current && current.sandbox, results: null, saved: saved, restored: !!saved,
         answers: saved ? Object.assign({}, saved.answers) : {},
+        flags: saved && saved.flags ? { hint: !!saved.flags.hint, solution: !!saved.flags.solution } : { hint: false, solution: false },
         startedAt: deps.now() - (saved && saved.elapsed || 0)
       };
       var head = add(labEl, 'div', 'ct-lab-head');
@@ -192,6 +239,7 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       add(head, 'h2', 'ct-challenge-title', lab.title);
       timerEl = add(head, 'span', 'ct-lab-timer');
       scoreEl = add(head, 'strong', 'ct-lab-score');
+      current.flagsEl = add(head, 'span', 'ct-lab-flags');
       var spacer = add(head, 'span', 'ct-nav-anchor');
       spacer.setAttribute('aria-hidden', 'true');
       var hide = button(layout.hidden ? 'Show instructions' : 'Hide instructions', function () {
@@ -221,6 +269,7 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       taskList = add(info, 'ol', 'ct-task-list');
       var solution = add(info, 'details', 'ct-lab-solution');
       add(solution, 'summary', null, 'Show solution');
+      solution.addEventListener('toggle', function () { if (solution.open && current) { current.flags.solution = true; renderFlags(); } });
       Object.keys(lab.solution).forEach(function (role) {
         add(solution, 'div', 'ct-solution-role', role);
         add(solution, 'pre', 'ct-solution', lab.solution[role].join('\n'));
@@ -241,9 +290,10 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
 
     function tick() {
       if (!current || labEl.hidden) return;
-      var s = Math.floor((deps.now() - current.startedAt) / 1000);
+      var s = Math.floor((current.finished ? current.finished.elapsed : deps.now() - current.startedAt) / 1000);
       var sec = s % 60;
       timerEl.textContent = Math.floor(s / 60) + ':' + (sec < 10 ? '0' : '') + sec + ' / ' + current.lab.minutes + ':00';
+      renderFlags();
       current.sandbox.render();
       if (deps.now() - (current.savedAt || 0) >= 2000) { current.savedAt = deps.now(); save(); }
     }

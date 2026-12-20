@@ -1,4 +1,4 @@
-// src/app/lab-progress.js — what is remembered about each lab: the best score and unfinished work. [P3-04]
+// src/app/lab-progress.js — what is remembered about each lab: the best score, unfinished work and how the last finish went. [P3-04]
 CT.define('app/lab-progress', ['app/actions'], function (actions) {
   'use strict';
 
@@ -45,7 +45,10 @@ CT.define('app/lab-progress', ['app/actions'], function (actions) {
       saveWork: function (id, work) {
         if (JSON.stringify((all()[id] || {}).work || null) === JSON.stringify(work)) return;
         write(id, { work: work }, true);
-      }
+      },
+      // Every task done: how it went ({ at, elapsed, minutes, overTime, hints, solution }). The saved work is dropped, so the lab is no longer
+      // "in progress"; work is set to null (not left out) so a backup merge cannot bring an older copy of it back.
+      saveDone: function (id, done) { write(id, { done: done, work: null }, false); }
     };
   }
 
