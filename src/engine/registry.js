@@ -29,6 +29,13 @@ CT.define('engine/registry', ['engine/syntax'], function (syntax) {
     return null;
   }
 
+  // A word shared by several commands is hidden from Tab and "?" only when every one of them is hidden
+  // (the hidden "ipv6 cef" must not take "ipv6" with it).
+  function mark(node, spec) {
+    if (!spec.hidden) node.shown = true;
+    node.hidden = !node.shown && !!spec.hidden;
+  }
+
   function newNode(kind, extra) {
     var n = { kind: kind, help: null, hidden: false, scope: null, children: [], accepts: [] };
     return Object.assign(n, extra || {});
@@ -93,7 +100,7 @@ CT.define('engine/registry', ['engine/syntax'], function (syntax) {
       }
       var key = el.text;
       if (spec.help && spec.help[key] && !child.help) child.help = spec.help[key];
-      if (spec.hidden) child.hidden = true;
+      mark(child, spec);
       insertSeq(child, rest, spec, negated, errors, paramTypes, modeId, pathParts.concat(el.text), null, shadowed);
       return;
     }
@@ -110,7 +117,7 @@ CT.define('engine/registry', ['engine/syntax'], function (syntax) {
       }
       var pkey = paramKey(el);
       if (spec.help && spec.help[pkey] && !pchild.help) pchild.help = spec.help[pkey];
-      if (spec.hidden) pchild.hidden = true;
+      mark(pchild, spec);
       insertSeq(pchild, rest, spec, negated, errors, paramTypes, modeId, pathParts.concat(pkey), null, shadowed);
       return;
     }

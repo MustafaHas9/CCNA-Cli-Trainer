@@ -39,7 +39,7 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
     return el;
   }
 
-  // deps: { labs, open(lab, work) -> handle, capture(handle) -> work or null, records: { get(id), saveBest(id, n), saveWork(id, work) }, snapshot(handle), grade(handle), shell: { overlayHost, setAbortVisible }, now() }
+  // deps: { labs, open(lab, work) -> handle, capture(handle) -> work or null, records: { get(id), saveBest(id, n), saveWork(id, work) }, newSeed(), vary(lab, seed), snapshot(handle), grade(handle), shell: { overlayHost, setAbortVisible }, now() }
   function create(host, deps) {
     var listEl = add(host, 'div', 'ct-lab-list');
     var labEl = add(host, 'div', 'ct-lab');
@@ -78,7 +78,7 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       if (!current.restored && !answered && !work.touched) return;
       var elapsed = deps.now() - current.startedAt;
       var last = deps.records.get(current.lab.id).work;
-      var next = { devices: work.devices, answers: current.answers, elapsed: elapsed };
+      var next = { devices: work.devices, answers: current.answers, elapsed: elapsed, seed: current.seed };
       // The clock alone is not worth a write; it is stored along with the next real change or on leaving.
       if (last && JSON.stringify([last.devices, last.answers]) === JSON.stringify([next.devices, next.answers]) && !current.leaving) return;
       deps.records.saveWork(current.lab.id, next);
@@ -173,11 +173,14 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       if (graded) deps.records.saveBest(c.lab.id, passed);
     }
 
-    function openLab(lab) {
+    function openLab(base) {
       dom.clear(labEl);
-      var saved = deps.records.get(lab.id).work || null;
+      var saved = deps.records.get(base.id).work || null;
+      // Saved work keeps the values it was done with; a fresh start gets new ones (seed 0 is the lab as written).
+      var seed = saved ? saved.seed || 0 : deps.newSeed();
+      var lab = deps.vary(base, seed);
       current = {
-        lab: lab, handle: null, sandbox: current && current.sandbox, results: null, saved: saved, restored: !!saved,
+        lab: lab, seed: seed, handle: null, sandbox: current && current.sandbox, results: null, saved: saved, restored: !!saved,
         answers: saved ? Object.assign({}, saved.answers) : {},
         startedAt: deps.now() - (saved && saved.elapsed || 0)
       };
@@ -203,7 +206,7 @@ CT.define('ui/views/labs-view', ['ui/dom', 'ui/views/sandbox-view'], function (d
       head.appendChild(hide);
       head.appendChild(side);
       // Reset throws the saved work away and starts the lab again.
-      head.appendChild(button('Reset lab', function () { deps.records.saveWork(lab.id, null); openLab(lab); }));
+      head.appendChild(button('Reset lab', function () { deps.records.saveWork(lab.id, null); openLab(base); }));
       var check = button('Check lab', function () { current.results = deps.grade(current.handle); renderTasks(); current.sandbox.focus(); });
       check.className = 'ct-btn ct-primary';
       head.appendChild(check);
