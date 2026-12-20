@@ -62,6 +62,53 @@ CT.define('tests/browser/terminal-smoke.test', ['app/main'], function (main) {
           document.body.removeChild(root);
         }
       } },
+      { name: 'a selection in the terminal survives redraws, so it can be copied', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        try {
+          main.start(root);
+          var sink = root.querySelector('.ct-input-sink');
+          pressEnter(sink);
+          type(sink, 'enable');
+          pressEnter(sink);
+          var committed = root.querySelector('.ct-pane:not([hidden]) .ct-committed');
+          var range = document.createRange();
+          range.setStart(committed.firstChild, 0);
+          range.setEnd(committed.firstChild, 5);
+          var sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+          var before = String(sel);
+          t.ok(before.length === 5, 'five characters are selected');
+          // A key that changes nothing still re-renders the screen, as the 250 ms refresh does.
+          sink.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+          t.equal(String(window.getSelection()), before, 'the selection is still there after a redraw');
+          sel.removeAllRanges();
+        } finally {
+          document.body.removeChild(root);
+        }
+      } },
+      { name: 'right-click with nothing selected is taken over for paste; with a selection it keeps the normal menu', run: function (t) {
+        var root = document.createElement('div');
+        document.body.appendChild(root);
+        try {
+          main.start(root);
+          var screen = root.querySelector('.ct-pane:not([hidden]) .ct-screen');
+          var none = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+          window.getSelection().removeAllRanges();
+          screen.dispatchEvent(none);
+          t.equal(none.defaultPrevented, !!(navigator.clipboard && navigator.clipboard.readText), 'paste takes the right-click when the clipboard API exists');
+          var range = document.createRange();
+          range.selectNodeContents(root.querySelector('.ct-pane:not([hidden]) .ct-committed'));
+          window.getSelection().addRange(range);
+          var some = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+          screen.dispatchEvent(some);
+          t.ok(!some.defaultPrevented, 'with a selection the normal menu (with Copy) stays');
+          window.getSelection().removeAllRanges();
+        } finally {
+          document.body.removeChild(root);
+        }
+      } },
       { name: 'Ctrl-C with no selection aborts the line and shows a fresh prompt', run: function (t) {
         var root = document.createElement('div');
         document.body.appendChild(root);
