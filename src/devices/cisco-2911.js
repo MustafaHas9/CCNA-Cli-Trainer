@@ -12,6 +12,7 @@ CT.define('devices/cisco-2911', [], function () {
     serial: 'FTX1524X1K4',
 
     cdp: { platform: 'C2900', capability: 'R', platformDetail: 'cisco C2900' },
+    lldp: { capabilities: ['R'] },
 
     interfaceTypes: [
       {
@@ -74,6 +75,7 @@ CT.define('devices/cisco-2911', [], function () {
       '{{users}}',
       'ip cef',
       '{{ipv6-cef}}',
+      '{{lldp}}',
       '!', '!', '!', '!',
       'license udi pid CISCO2911/K9 sn FTX1524X1K4-',
       '!', '!', '!', '!', '!', '!', '!', '!', '!', '!', '!',

@@ -59,7 +59,7 @@ Security Fundamentals 15%, Automation and Programmability 10%.
 | 4.8 | Configure network devices for remote access using SSH | CLI | P2 | 1 | Yes |
 | 4.6 | Configure and verify DHCP client and relay | CLI | P2 | 2 | Yes |
 | 4.2 | Configure and verify NTP client and server mode | CLI | P2 | 1 | Yes |
-| 2.3 | Configure and verify CDP and LLDP | CLI | P2 | 1 | Part (no LLDP) |
+| 2.3 | Configure and verify CDP and LLDP | CLI | P2 | 1 | Yes |
 | 1.4 | Identify interface and cable issues (collisions, errors, duplex, speed) | Read | P2 | 2 | Part |
 | 1.10 | Verify IP parameters for client OS | Read (PC) | P3 | 1 | No |
 | 5.10 | Configure and verify WLAN within the GUI using WPA2 PSK | GUI | P3 | 1 | No |
@@ -93,7 +93,7 @@ Network Services and Security 20%, AI and Network Operations and Management 10%.
 | 4.1 | Configure local usernames and AAA client (TACACS+, RADIUS) | CLI | P2 | 2 | Yes |
 | 1.1 | Diagnose interface and cable issues | Read | P2 | 2 | Part |
 | 1.6 | Troubleshoot wired and wireless client connectivity (Windows, macOS, Linux) | CLI (PC) | P2 | 2 | No |
-| 2.3 | Validate network documentation using CDP and LLDP | Read | P2 | 1 | Part (no LLDP) |
+| 2.3 | Validate network documentation using CDP and LLDP | Read | P2 | 1 | Yes |
 | 3.4 | Interpret HSRP and VRRP status | Read | P2 | 2 | Yes |
 | 5.6 | Interpret syslog messages, severity levels and facilities | Read | P2 | 1 | Yes |
 | 4.2 | Manage config and software files with SFTP/SCP | CLI | P2 | 1 | No |

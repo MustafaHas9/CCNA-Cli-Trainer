@@ -14,6 +14,7 @@ CT.define('devices/cisco-2960', [], function () {
     serial: 'FOC1010X104',
 
     cdp: { platform: '2960', capability: 'S', platformDetail: 'cisco 2960' },
+    lldp: { capabilities: ['B'] },
 
     interfaceTypes: [
       {
@@ -82,6 +83,7 @@ CT.define('devices/cisco-2960', [], function () {
       '{{users}}',
       '{{snooping}}',
       '!',
+      '{{lldp}}',
       '{{stp}}',
       '{{errdisable}}',
       '!',

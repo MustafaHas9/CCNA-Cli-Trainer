@@ -27,6 +27,7 @@ Version 1.0.0. Target exam: CCNA 200-301 v1.1. Plans are in [docs/ROADMAP.md](do
   show ip nat translations/statistics, clear ip nat translation *. Challenge Days 37-38.
 - DHCP: excluded addresses and pools (network, default-router, dns-server, domain-name, lease), ip address dhcp clients,
   ip helper-address relay with a reachability check, show ip dhcp binding/pool, default route with AD 254. Challenge Day 28.
+- LLDP: lldp run (off by default, unlike CDP), timer / holdtime / reinit, per-interface lldp transmit and receive (a neighbour is heard only when the far end transmits and this end receives), show lldp, show lldp neighbors [detail], show lldp interface, and an lldp.neighbor challenge rule.
 - Management: local users (secret/password, privilege), ip domain-name, RSA keys and SSH (crypto key generate rsa, show ip ssh,
   show crypto key mypubkey rsa), login local, transport input, one-line banners, syslog (logging host/buffered/trap/console), NTP
   (ntp master/server, show ntp status/associations, reachability-based sync), SNMP communities. Challenge Days 41-42.

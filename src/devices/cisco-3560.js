@@ -16,6 +16,7 @@ CT.define('devices/cisco-3560', [], function () {
     serial: 'FOC1117Z3Q2',
 
     cdp: { platform: '3560', capability: 'R S I', platformDetail: 'cisco WS-C3560-24PS' },
+    lldp: { capabilities: ['B', 'R'] },
 
     interfaceTypes: [
       {
@@ -87,6 +88,7 @@ CT.define('devices/cisco-3560', [], function () {
       '{{ipv6-cef}}',
       '{{snooping}}',
       '!',
+      '{{lldp}}',
       '{{stp}}',
       '{{errdisable}}',
       '!',

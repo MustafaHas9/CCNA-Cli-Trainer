@@ -68,6 +68,14 @@ CT.define('tests/unit/challenge-validators.test', ['tests/lib/harness', 'app/cha
     t.ok(!evaluate(h.view(), { rule: 'link.noDuplexMismatch', device: 'SW1', interface: 'f0/1' }).pass);
   } });
 
+  cases.push({ name: 'lldp.neighbor passes once both ends run LLDP and fails with LLDP off', run: function (t) {
+    var on = lab({ R1: 'enable\nconf t\nint g0/0\nno shutdown\nexit\nlldp run\nend\n', SW1: 'enable\nconf t\nhostname SW1\nlldp run\nend\n' });
+    var rule = { rule: 'lldp.neighbor', device: 'R1', interface: 'g0/0', neighbor: 'SW1' };
+    t.ok(evaluate(on.view(), rule).pass, 'both ends run lldp');
+    var off = lab({ R1: 'enable\nconf t\nint g0/0\nno shutdown\nend\n', SW1: 'enable\nconf t\nhostname SW1\nend\n' });
+    t.ok(!evaluate(off.view(), rule).pass, 'lldp is off by default');
+  } });
+
   cases.push({ name: 'enable.secret with set:false and the no-secret case', run: function (t) {
     var h = lab({});
     t.ok(evaluate(h.view(), { rule: 'enable.secret', device: 'R1', set: false }).pass);

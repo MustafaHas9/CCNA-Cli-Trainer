@@ -52,7 +52,7 @@ CT.define('content/labs/exam-services', [], function () {
       { text: 'Find and fix the duplex mismatch.', checks: [{ rule: 'link.noDuplexMismatch', device: 'SW1', interface: 'g0/1' }], hint: 'Watch for CDP messages on the console, or use "show interfaces g0/1".' },
       { text: 'Use CDP to see what is connected to SW1.', checks: [ran('SW1', 'show cdp neighbors')] },
       { text: 'Save the configuration.', checks: [{ rule: 'startup.saved', device: 'SW1' }] },
-      { text: 'Which is the IEEE standard discovery protocol that works across vendors?', question: { choices: ['CDP', 'LLDP', 'VTP', 'DTP'], answer: 1, explain: 'LLDP is IEEE 802.1AB. It is on the exam but this trainer does not simulate it: enable it with "lldp run" and read it with "show lldp neighbors".' } }
+      { text: 'Which is the IEEE standard discovery protocol that works across vendors?', question: { choices: ['CDP', 'LLDP', 'VTP', 'DTP'], answer: 1, explain: 'LLDP is IEEE 802.1AB, so it works across vendors. Unlike CDP it is off until you enable it with "lldp run", and you read it with "show lldp neighbors".' } }
     ],
     solution: { SW1: conf(['interface vlan 1', 'ip address 10.0.0.2 255.255.255.0', 'no shutdown', 'interface g0/1', 'duplex full', 'exit', 'enable secret cisco123', 'username admin secret ssh123', 'service password-encryption', 'ip domain-name lab.local', 'crypto key generate rsa modulus 2048', 'ip ssh version 2', 'line vty 0 4', 'transport input ssh', 'login local', 'line vty 5 15', 'transport input ssh', 'login local']).concat(['show cdp neighbors', 'write memory']) }
   };

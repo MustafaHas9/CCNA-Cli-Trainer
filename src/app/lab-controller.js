@@ -1,6 +1,6 @@
 // src/app/lab-controller.js — the change pipeline: config change -> derive -> diff -> console messages, the
 // per-device ctx.lab facade, and reload/boot orchestration (ARCHITECTURE §4.5, §5.3, §6.13, §9.3). [P1-12, P1-13, P2-04]
-CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/fhrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/eigrp', 'sim/bgp', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, fhrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, eigrp, bgp, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
+CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', 'sim/cdp', 'sim/lldp', 'sim/syslog', 'sim/arp', 'sim/ping', 'sim/dhcp', 'sim/nat', 'sim/ntp', 'sim/port-security', 'sim/hsrp', 'sim/fhrp', 'sim/vtp', 'sim/ipv6', 'sim/routing', 'sim/mac-table', 'sim/stp', 'sim/channel', 'sim/ospf', 'sim/ospfv3', 'sim/eigrp', 'sim/bgp', 'sim/stp-guards', 'model/vlan', 'engine/running-config', 'engine/config-loader', 'model/config', 'util/ipv6'], function (derive, events, linkState, cdp, lldp, syslog, arp, ping, dhcp, natSim, ntpSim, portSec, hsrp, fhrp, vtpSim, ipv6Sim, routing, macTable, stp, channel, ospf, ospfv3, eigrp, bgp, stpGuards, vlan, runningConfig, configLoader, modelConfig, v6) {
   'use strict';
 
   // How long a reloading device stays down: its peers see the link drop, then come back up.
@@ -391,6 +391,8 @@ CT.define('app/lab-controller', ['sim/derive', 'sim/events', 'sim/link-state', '
         clearMac: function (filter) { macTable.clear(device, filter); },
         // CDP neighbours visible from this device (sim/cdp.js).
         cdpNeighbors: function () { return cdp.neighbors(lab, derive.deriveLab(lab), id, now(), protocolUpAt); },
+        // LLDP neighbours heard by this device (sim/lldp.js); chassis id is the neighbour's base MAC.
+        lldpNeighbors: function () { return lldp.neighbors(lab, derive.deriveLab(lab), id, now(), protocolUpAt, function (deviceId) { var d = lab.devices[deviceId]; return d.profile.baseMac || arp.ifaceMac(d, modelConfig.listInterfaceNames(d.profile)[0]).toLowerCase(); }); },
         // Mismatch error counters for a port: { runts, crc, inputErrors, collisions, lateCollision }.
         counters: function (name) {
           var c = device.runtime.counters[name] || {};

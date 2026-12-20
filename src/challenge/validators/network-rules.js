@@ -1,4 +1,4 @@
-// src/challenge/validators/network-rules.js — cable health, ping and CDP rules (ARCH §8.3). [P3-02]
+// src/challenge/validators/network-rules.js — cable health, ping, CDP and LLDP rules (ARCH §8.3). [P3-02]
 CT.define('challenge/validators/network-rules', [], function () {
   'use strict';
 
@@ -47,6 +47,16 @@ CT.define('challenge/validators/network-rules', [], function () {
         var name = view.iface(p.device, p.interface);
         var found = view.cdpNeighbors(p.device).filter(function (n) { return n.localPort === name && n.deviceName === p.neighbor; });
         return { pass: found.length > 0, detail: found.length ? 'neighbor listed' : 'no such neighbor on that port' };
+      }
+    },
+    {
+      rule: 'lldp.neighbor',
+      params: { device: 'role', interface: 'string', neighbor: 'string' },
+      describe: function (p) { return p.device + ' ' + p.interface + ' sees LLDP neighbor ' + p.neighbor; },
+      check: function (view, p) {
+        var name = view.iface(p.device, p.interface);
+        var found = view.lldpNeighbors(p.device).filter(function (n) { return n.localPort === name && n.deviceName === p.neighbor; });
+        return { pass: found.length > 0, detail: found.length ? 'neighbor listed' : 'LLDP is off, a direction is disabled, or nothing is cabled there' };
       }
     }
   ];
