@@ -44,6 +44,17 @@ CT.define('tests/transcripts/phase4/polish.test', ['tests/lib/harness'], functio
         h.open('R1'); h.type('R1', 'enable\nterminal length 0\nconf t\nint g0/0\nip address 10.9.0.2 255.255.255.0\nstandby 1 ip 10.9.0.1\nstandby 1 priority 120\nend\n');
         var r = last(h, 'R1', 'show standby brief');
         t.ok(/Gi0\/0\s+1\s+120\s+Init\s+unknown\s+unknown\s+10\.9\.0\.1/.test(r), r);
+      } },
+      { name: 'incomplete or wrong interface commands report IOS errors, not "not implemented"', run: function (t) {
+        var h = harness.create({ preset: 'r1-only' });
+        h.open('R1'); h.type('R1', 'enable\nterminal length 0\nconf t\nint g0/0\n');
+        ['ip address 10.1.1.1', 'ip address', 'ip', 'description'].forEach(function (c) {
+          var r = last(h, 'R1', c);
+          t.ok(r.indexOf('% Incomplete command.') !== -1 && r.indexOf('not implemented') === -1, c + ' -> ' + r);
+          t.ok(/Router\(config-if\)#\s*$/.test(r), 'stays in interface mode after ' + c + ': ' + r);
+        });
+        var r = last(h, 'R1', 'shutdown now');
+        t.ok(r.indexOf("% Invalid input detected at '^' marker.") !== -1 && r.indexOf('not implemented') === -1, r);
       } }
     ]
   };

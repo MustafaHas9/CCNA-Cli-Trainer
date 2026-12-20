@@ -129,6 +129,12 @@ CT.define('engine/matcher', [], function () {
     var champion = results[0];
     for (var i = 1; i < results.length; i++) {
       var r = results[i];
+      // A stub in a parent mode must not swallow a line the current mode already recognised as its own command
+      // but found incomplete or wrong ("ip address 10.1.1.1", "shutdown now"): IOS reports that error instead.
+      var stubOnly = r.result.type === 'ok' && !r.result.node.accepts.some(function (a) { return !a.stub; });
+      var c = champion.result;
+      var recognised = c.type === 'incomplete' || c.type === 'ambiguous' || (c.type === 'invalid' && tokens.length && (c.column || 0) > tokens[0].start);
+      if (stubOnly && recognised) continue;
       var rr = rank(r.result);
       var cr = rank(champion.result);
       if (rr > cr) { champion = r; continue; }

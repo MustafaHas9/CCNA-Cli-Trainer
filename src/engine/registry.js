@@ -48,10 +48,12 @@ CT.define('engine/registry', ['engine/syntax'], function (syntax) {
         if (!!existing.stub !== !!spec.stub) {
           if (existing.stub) {
             shadowed.push({ stub: existing.specId, by: spec.id, path: pathLabel });
+            node.shadowedStub = true;
             node.accepts.splice(j, 1);
             break; // fall through to push the real spec's accept below
           }
           shadowed.push({ stub: spec.id, by: existing.specId, path: pathLabel });
+          node.shadowedStub = true;
           return;
         }
         errors.push('Duplicate command: ' + pathLabel);
@@ -204,6 +206,21 @@ CT.define('engine/registry', ['engine/syntax'], function (syntax) {
     });
 
     if (errors.length) throw new RegistryError(errors[0], errors);
+
+    // A stub's free-text tail ("[<line:rest>]") must not swallow extra words after a keyword that has a real
+    // command ("shutdown now" is invalid in IOS), and a bare keyword that only the stub accepts is incomplete when real
+    // sub-commands exist ("ip", "description").
+    function hasReal(node) {
+      if (node.accepts.some(function (a) { return !a.stub; })) return true;
+      return node.children.some(hasReal);
+    }
+    function isStubTail(c) { return c.kind === 'param' && c.type === 'line' && c.accepts.length > 0 && c.accepts.every(function (a) { return a.stub; }); }
+    function prune(node) {
+      node.children.forEach(prune);
+      if (node.shadowedStub) node.children = node.children.filter(function (c) { return !isStubTail(c); });
+      if (node.kind === 'keyword' && node.accepts.length && node.accepts.every(function (a) { return a.stub; }) && node.children.some(function (c) { return !isStubTail(c) && hasReal(c); })) node.accepts = [];
+    }
+    Object.keys(roots).forEach(function (id) { prune(roots[id]); });
 
     // Wire 'do': every config-level mode gets a 'do' keyword whose children are a live
     // reference to priv-exec's root children, so any priv-exec command works after 'do'.
