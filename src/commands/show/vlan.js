@@ -83,7 +83,7 @@ CT.define('commands/show/vlan', ['model/vlan', 'util/text', 'model/config', 'mod
       'Access Mode VLAN: ' + named(sp.accessVlan),
       'Trunking Native Mode VLAN: ' + named(sp.nativeVlan),
       'Administrative Native VLAN tagging: enabled',
-      'Voice VLAN: none',
+      'Voice VLAN: ' + (sp.voiceVlan ? named(sp.voiceVlan).replace(/\((.*)\)$/, function (m, n) { return n === 'Inactive' ? '(Inactive)' : '(VLAN' + ('0000' + sp.voiceVlan).slice(-4) + ')'; }) : 'none'),
       'Trunking VLANs Enabled: ' + (sp.allowed === null ? 'ALL' : vlan.formatList(sp.allowed)),
       'Pruning VLANs Enabled: 2-1001',
       'Capture Mode Disabled',

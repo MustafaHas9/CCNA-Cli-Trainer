@@ -113,6 +113,13 @@ CT.define('commands/interface/switchport', ['model/vlan', 'model/config'], funct
         if (!ctx.negated && dynamic) { ctx.out.print("Command rejected: Conflict between 'nonegotiate' and 'dynamic' status."); return; }
         each(ctx, function (sp) { sp.nonegotiate = !ctx.negated; });
       }),
+    spec('if.switchport.voice.vlan', 'switchport voice vlan <number(1-4094):id>',
+      help({ voice: 'Set voice appliance attributes', vlan: 'Set VLAN when interface is in access mode', '<number(1-4094):id>': 'Vlan for voice traffic' }),
+      'switchport voice vlan',
+      render(25, function (sp) { return sp.voiceVlan ? [' switchport voice vlan ' + sp.voiceVlan] : []; }),
+      ['interface FastEthernet0/2\n switchport access vlan 10\n switchport voice vlan 20'],
+      function (ctx) { each(ctx, function (sp) { sp.voiceVlan = ctx.negated ? null : ctx.args.id; }); }),
+
     // Multilayer switches: "no switchport" turns the port into a routed port, "switchport" turns it back.
     {
       id: 'if.switchport.toggle', modes: MODES, scope: L2, altScope: { switchport: ROOT }, syntax: 'switchport',

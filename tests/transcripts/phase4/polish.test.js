@@ -55,6 +55,19 @@ CT.define('tests/transcripts/phase4/polish.test', ['tests/lib/harness'], functio
         });
         var r = last(h, 'R1', 'shutdown now');
         t.ok(r.indexOf("% Invalid input detected at '^' marker.") !== -1 && r.indexOf('not implemented') === -1, r);
+      } },
+      { name: 'show running-config interface, show privilege/users/ssh and switchport voice vlan', run: function (t) {
+        var h = harness.create({ preset: 'lab-full' });
+        h.open('R1'); h.type('R1', 'enable\nterminal length 0\nconf t\nint g0/1\nip address 10.1.1.1 255.255.255.0\nend\n');
+        var r = last(h, 'R1', 'show running-config interface g0/1');
+        t.ok(r.indexOf('interface GigabitEthernet0/1\n ip address 10.1.1.1 255.255.255.0') !== -1 && /\nend\s/.test(r) && r.indexOf('interface GigabitEthernet0/0') === -1, r);
+        t.ok(last(h, 'R1', 'show privilege').indexOf('Current privilege level is 15') !== -1);
+        t.ok(last(h, 'R1', 'show users').indexOf('con 0') !== -1);
+        t.ok(last(h, 'R1', 'show ssh').indexOf('%No SSHv2 server connections running.') !== -1);
+        h.open('SW1'); h.type('SW1', 'enable\nterminal length 0\nconf t\nvlan 20\nint f0/2\nswitchport mode access\nswitchport access vlan 10\nswitchport voice vlan 20\nend\n');
+        var s = last(h, 'SW1', 'show running-config interface f0/2');
+        t.ok(s.indexOf(' switchport access vlan 10\n switchport mode access\n switchport voice vlan 20') !== -1, s);
+        t.ok(last(h, 'SW1', 'show interfaces f0/2 switchport').indexOf('Voice VLAN: 20 (VLAN0020)') !== -1);
       } }
     ]
   };
