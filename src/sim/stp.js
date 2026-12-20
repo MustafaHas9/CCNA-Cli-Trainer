@@ -56,7 +56,8 @@ CT.define('sim/stp', ['model/config', 'model/vlan', 'sim/channel'], function (mo
       // Each working bundle is one port, numbered 64 for Port-channel 1 upward.
       Object.keys(bundled.groups).forEach(function (n) {
         var g = bundled.groups[n];
-        if (!g.up || !g.bundled.some(function (p) { return carries(lab, derived, id, p, v); })) return;
+        // A routed Port-channel is not a switch port, so it has no place in the tree.
+        if (!g.up || g.routed || !g.bundled.some(function (p) { return carries(lab, derived, id, p, v); })) return;
         var cfg = device.running.interfaces['Port-channel' + n].stp;
         ports.push({
           name: 'Port-channel' + n, members: g.bundled, number: 63 + Number(n), priority: cfg.priority,

@@ -18,6 +18,8 @@ CT.define('app/challenge-env', ['app/plugins'], function (plugins) {
 
     var profiles = {};
     exportsOf(CT.requireAll('devices/')).forEach(function (p) { profiles[p.model] = p; });
+    // A lab PC is the router profile with its own name and icon; it only ever uses one port.
+    profiles.pc = Object.assign({}, profiles['cisco-2911'], { model: 'pc', icon: 'pc', displayName: 'PC', defaultHostname: 'PC' });
 
     var rules = {};
     exportsOf(CT.requireAll('challenge/validators/')).forEach(function (v) { rules[v.rule] = v; });

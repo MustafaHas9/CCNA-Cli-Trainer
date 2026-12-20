@@ -10,54 +10,72 @@
 }
 .ct-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: #252526;
-  border-bottom: 1px solid #3c3c3c;
+  gap: 6px;
+  padding: 6px 12px;
+  background: linear-gradient(#fbfbfb, #e9e9e9);
+  border-bottom: 1px solid var(--border);
   flex: 0 0 auto;
 }
 .ct-title {
-  font-weight: bold;
-  margin-right: 12px;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--accent);
+  margin-right: 14px;
 }
 .ct-nav-anchor {
   margin-right: auto;
 }
-.ct-btn.ct-nav-active {
-  background: #0e639c;
-  border-color: #1177bb;
-}
 .ct-btn {
-  background: #3c3c3c;
-  color: #e6e6e6;
-  border: 1px solid #5a5a5a;
-  border-radius: 3px;
-  padding: 4px 10px;
+  background: linear-gradient(#ffffff, #ececec);
+  color: var(--text);
+  border: 1px solid #adb3ba;
+  border-radius: 4px;
+  padding: 4px 12px;
+  min-height: 28px;
   font-family: inherit;
   font-size: 13px;
   cursor: pointer;
 }
-.ct-btn:hover {
-  background: #4a4a4a;
+.ct-btn:hover:enabled {
+  background: var(--accent-soft);
+  border-color: #0078d7;
 }
-.ct-abort {
-  background: #5a1d1d;
-  border-color: #8a2d2d;
+.ct-btn:active:enabled {
+  background: #cde6f4;
 }
-.ct-abort:hover {
-  background: #7a2525;
+.ct-btn.ct-nav {
+  background: transparent;
+  border-color: transparent;
+}
+.ct-btn.ct-nav:hover {
+  background: var(--accent-soft);
+  border-color: #9fcbe3;
+}
+.ct-btn.ct-nav-active,
+.ct-btn.ct-nav-active:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+.ct-btn.ct-abort {
+  background: #fdecea;
+  border-color: var(--bad);
+  color: #8e1b1b;
+  font-weight: 600;
 }
 .ct-keys-popover {
   position: absolute;
   top: 44px;
   right: 12px;
   z-index: 10;
-  background: #2d2d30;
-  border: 1px solid #5a5a5a;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 4px;
   padding: 10px 14px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
   max-width: 420px;
 }
 .ct-keys-title {
@@ -72,15 +90,17 @@
 }
 .ct-keys-key {
   flex: 0 0 170px;
-  color: #9cdcfe;
+  color: var(--accent);
+  font-family: var(--cli-font);
+  font-weight: bold;
 }
 .ct-keys-desc {
-  color: #cccccc;
+  color: var(--muted);
 }
 .ct-content {
   flex: 1 1 auto;
   min-height: 0;
-  padding: 12px;
+  padding: 10px 12px 12px;
 }
 .ct-terminal-wrap {
   height: 100%;

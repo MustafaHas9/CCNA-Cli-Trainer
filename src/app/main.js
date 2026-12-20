@@ -1,11 +1,11 @@
 // src/app/main.js — composition root: single-router sandbox with saved state (ARCHITECTURE §4.1, §7). [P1-01, P1-14, P1-15]
 CT.define('app/main', [
-  'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
+  'app/lab-catalog', 'ui/views/labs-view', 'app/plugins', 'app/state', 'app/actions', 'app/lab-controller', 'app/version',
   'model/lab', 'content/presets/lab-full', 'devices/cisco-2911', 'devices/cisco-2960', 'devices/cisco-3560',
   'engine/session', 'sim/clock', 'store/storage', 'store/persist',
   'ui/app-shell', 'ui/banners', 'ui/views/sandbox-view', 'ui/dialogs/backup-dialog', 'ui/dialogs/settings-dialog',
   'app/challenge-env', 'app/challenge-area', 'ui/dom', 'ui/views/progress-view', 'ui/views/exam-view', 'challenge/exam'
-], function (plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
+], function (labCatalog, labsView, plugins, stateLib, actions, labController, version, labLib, preset, cisco2911, cisco2960, cisco3560,
   session, clockLib, storageLib, persistLib, appShell, bannersLib, sandboxView, backupDialog, settingsDialog, challengeEnv, challengeArea, dom, progressView, examView, examLib) {
   'use strict';
 
@@ -58,6 +58,7 @@ CT.define('app/main', [
       sandbox: dom.h('div', { className: 'ct-view' }),
       challenges: dom.h('div', { className: 'ct-view' }),
       challenge: dom.h('div', { className: 'ct-view' }),
+      labs: dom.h('div', { className: 'ct-view' }),
       progress: dom.h('div', { className: 'ct-view' }),
       exam: dom.h('div', { className: 'ct-view' })
     };
@@ -70,6 +71,8 @@ CT.define('app/main', [
       navs.sandbox.setActive(name === 'sandbox');
       navs.challenges.setActive(name === 'challenges' || name === 'challenge');
       navs.progress.setActive(name === 'progress');
+      navs.labs.setActive(name === 'labs');
+      if (name === 'labs') labs.focus();
       navs.exam.setActive(name === 'exam');
       if (name === 'exam') exam.reset();
       if (name === 'progress') progress.render();
@@ -98,6 +101,14 @@ CT.define('app/main', [
       shell: shell, listHost: hosts.challenges, detailHost: hosts.challenge, env: env, clock: clock,
       state: state, persist: persist, showView: showView, onProgress: refreshReview
     });
+    var labs = labsView.create(hosts.labs, {
+      labs: labCatalog.collect(),
+      open: function (lab) { return labCatalog.open(lab, { env: env, clock: clock, settings: state.settings }); },
+      snapshot: labCatalog.snapshot,
+      grade: function (handle) { return labCatalog.grade(handle, env); },
+      shell: shell,
+      now: function () { return persist.now(); }
+    });
     var progress = progressView.create(hosts.progress, {
       summary: function () { return actions.progressSummary(persist, env, state.settings.courseDay); }
     });
@@ -112,6 +123,7 @@ CT.define('app/main', [
       navs.review.button.textContent = 'Review (' + n + ')';
     }
     navs.sandbox = shell.addNav('Sandbox', function () { showView('sandbox'); });
+    navs.labs = shell.addNav('Labs', function () { showView('labs'); });
     navs.challenges = shell.addNav('Challenges', function () {
       if (currentView === 'challenge') { showView('challenge'); return; }
       area.renderList();
@@ -124,12 +136,13 @@ CT.define('app/main', [
       showView('challenges');
     });
     refreshReview();
-    shell.onAbort(function () { if (currentView === 'challenge') area.abort(); });
+    shell.onAbort(function () { if (currentView === 'challenge') area.abort(); else if (currentView === 'labs') labs.abort(); });
     showView('sandbox');
 
     var refreshId = clock.scheduleRepeating(250, function () {
       if (currentView === 'sandbox') sandbox.render();
       else if (currentView === 'challenge') area.tick();
+      else if (currentView === 'labs') labs.tick();
       else if (currentView === 'exam') exam.tick();
     });
 
