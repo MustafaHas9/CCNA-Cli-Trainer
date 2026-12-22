@@ -5,7 +5,9 @@
 .ct-lab-list .ct-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr)); gap: 8px; margin: 8px 0 20px; }
 .ct-lab-card { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; text-align: left; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-left: 3px solid var(--border); border-radius: 4px; font-family: inherit; font-size: 14px; cursor: pointer; }
 .ct-lab-card:hover { background: #eef7fc; border-color: #0078d7; }
-.ct-lab-card-title { flex: 1 1 auto; }
+.ct-lab-card { flex-wrap: wrap; }
+.ct-lab-card .ct-badge { white-space: nowrap; }
+.ct-lab-card-title { flex: 1 1 220px; }
 .ct-lab-card .ct-badge-day { min-width: 92px; text-align: center; }
 
 /* --topo-h: the panel is as tall as the diagram needs to span its width (--topo-aspect = height / width), never more than 2.1x
@@ -68,3 +70,5 @@
   .ct-task-item .ct-choice { font-size: 14px; }
   .ct-challenge-title { font-size: 20px; }
 }
+.ct-lab-flags { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.ct-badge-warn { background: #fbe6d0; color: #7a3b00; }

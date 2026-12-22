@@ -51,5 +51,31 @@ CT.define('tests/challenges/lab-progress.test', [
     t.equal(labs.b.best, 2);
   } });
 
+  function fakePersist() {
+    var data = { progress: { challenges: {}, labs: {} } };
+    var t = 1000;
+    return { get: function () { return data.progress; }, set: function (name, value) { data[name] = value; }, now: function () { return t++; } };
+  }
+
+  cases.push({ name: 'finishing a lab stores how it went and drops the unfinished work', run: function (t) {
+    var store = progress.store(fakePersist());
+    store.saveWork('x', { devices: [], answers: {}, elapsed: 5, seed: 1, flags: { hint: true, solution: false } });
+    t.ok(store.get('x').work, 'work is saved while in progress');
+    store.saveDone('x', { at: 1, elapsed: 700000, minutes: 10, overTime: true, hints: true, solution: false });
+    var rec = store.get('x');
+    t.equal(rec.work, null, 'no unfinished work left, so the lab is no longer "in progress"');
+    t.equal(rec.done.overTime, true);
+    t.equal(rec.done.hints, true);
+    t.equal(rec.done.solution, false);
+  } });
+
+  cases.push({ name: 'a backup merge does not bring old unfinished work back over a finished lab', run: function (t) {
+    var mine = { progress: { challenges: {}, labs: { a: { best: 5, work: null, done: { overTime: false }, updatedAt: 5 } } }, history: { attempts: [] } };
+    var file = { data: { progress: { challenges: {}, labs: { a: { best: 2, work: { elapsed: 1 }, updatedAt: 2 } } }, history: { attempts: [] } } };
+    var rec = backup.merge(mine, file).progress.labs.a;
+    t.equal(rec.work, null, 'the older work is not restored');
+    t.ok(rec.done, 'the completion is kept');
+  } });
+
   return { suite: 'lab-progress', env: 'any', cases: cases };
 });
