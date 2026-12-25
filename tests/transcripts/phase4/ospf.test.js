@@ -113,6 +113,19 @@ CT.define('tests/transcripts/phase4/ospf.test', ['tests/lib/harness'], function 
         config(h, 'R1', 'router ospf 1\nno router-id');
         t.ok(last(h, 'R1', 'show ip protocols').indexOf('Router ID 6.6.6.6') !== -1);
       } },
+      { name: 'a shut-down interface still shows in show ip ospf interface with state DOWN, and never wins the DR', run: function (t) {
+        var h = open('ospf-lan', ['R1', 'R2']);
+        ['R1', 'R2'].forEach(function (role, i) {
+          config(h, role, 'interface g0/0\nip address 192.168.1.' + (i + 1) + ' 255.255.255.0\nno shutdown\nrouter ospf 1\nrouter-id ' + (i + 1) + '.' + (i + 1) + '.' + (i + 1) + '.' + (i + 1) + '\nnetwork 192.168.1.0 0.0.0.255 area 0');
+        });
+        h.advance(10000);
+        config(h, 'R1', 'interface g0/0\nshutdown');
+        h.advance(10000);
+        var brief = last(h, 'R1', 'show ip ospf interface brief');
+        t.ok(/Gi0\/0\s+1\s+0\s+192\.168\.1\.1\/24\s+1\s+DOWN\s+0\/0/.test(brief), brief);
+        t.ok(/GigabitEthernet0\/0 is administratively down/.test(last(h, 'R1', 'show ip ospf interface g0/0')));
+        t.ok(!/FULL/.test(last(h, 'R1', 'show ip ospf neighbor')));
+      } },
       { name: 'priority decides the DR on a shared segment; priority 0 never wins', run: function (t) {
         var h = open('ospf-lan', ['R1', 'R2', 'R3']);
         ['R1', 'R2', 'R3'].forEach(function (role, i) {
