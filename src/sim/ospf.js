@@ -18,7 +18,15 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
     var proc = device.running.ospf;
     var out = [];
     if (!proc) return out;
-    l2.l3Ifaces(lab, derived, id).forEach(function (e) {
+    var up = {};
+    l2.l3Ifaces(lab, derived, id).forEach(function (e) { up[e.iface] = true; });
+    // Interfaces that are down still show in "show ip ospf interface" (state DOWN), so they are listed too, flagged `down`.
+    modelConfig.interfaceNames(device.profile, device.running).map(function (name) {
+      var cfg = device.running.interfaces[name];
+      var def = modelConfig.typeDefForName(name, device.profile);
+      if (!cfg.ip || (def.kind === 'l2' && cfg.switchport) || (modelConfig.isSubinterface(name) && !cfg.encapsulation)) return null;
+      return { iface: name, ip: cfg.ip.address, mask: cfg.ip.mask, down: !up[name] };
+    }).filter(Boolean).forEach(function (e) {
       var cfg = device.running.interfaces[e.iface];
       var ospf = cfg.ospf;
       if (!ospf) return;
@@ -45,7 +53,7 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
         cost: ospf.cost === null ? Math.max(1, Math.floor(proc.refBw / speed)) : ospf.cost,
         priority: ospf.priority, hello: hello, dead: ospf.dead === null ? hello * 4 : ospf.dead,
         subnet: loop ? e.ip : ip.network(e.ip, e.mask), subnetMask: loop ? '255.255.255.255' : e.mask,
-        peers: [], neighbors: [], state: 'DOWN', segment: null
+        peers: [], neighbors: [], state: 'DOWN', segment: null, down: e.down
       });
     });
     return out;
@@ -79,11 +87,13 @@ CT.define('sim/ospf', ['sim/l2-domain', 'model/config', 'util/ip'], function (l2
       var statics = device.running.ip.routes || [];
       var hasDefault = statics.some(function (r) { return r.network === '0.0.0.0' && r.mask === '0.0.0.0'; });
       info[id] = {
-        id: id, pid: proc.pid, abr: false, rid: routerIdOf(lab, derived, id), ifaces: interfacesOf(lab, derived, id), routes: [], neighbors: [],
+        id: id, pid: proc.pid, abr: false, rid: routerIdOf(lab, derived, id), shown: interfacesOf(lab, derived, id), routes: [], neighbors: [],
         originates: !!(proc.defaultOriginate && (proc.defaultOriginate.always || hasDefault))
       };
     });
     var ids = Object.keys(info);
+    // `ifaces` is what takes part in OSPF (up/up only); `shown` adds the down ones for the show commands.
+    ids.forEach(function (id) { info[id].ifaces = info[id].shown.filter(function (i) { return !i.down; }); });
 
     function ifaceOf(router, name) { return info[router] ? info[router].ifaces.filter(function (i) { return i.name === name; })[0] : null; }
 

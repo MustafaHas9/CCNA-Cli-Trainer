@@ -36,7 +36,7 @@ CT.define('commands/show/ospf', ['util/text', 'util/ip', 'model/ifname'], functi
     var info = ctx.lab.ospf().info;
     if (!info) return;
     var lines = ['Interface    PID   Area            IP Address/Mask    Cost  State Nbrs F/C'];
-    info.ifaces.forEach(function (i) {
+    info.shown.forEach(function (i) {
       var full = i.neighbors.filter(function (n) { return n.state === 'FULL'; }).length;
       lines.push(text.columns([ifname.short(i.name, ctx.profile), String(info.pid), String(i.area), i.ip + '/' + ip.maskToPrefix(i.mask), String(i.cost), STATE_BRIEF[i.state]], [13, 6, 16, 19, 6, 6]) + full + '/' + i.neighbors.length);
     });
@@ -82,7 +82,7 @@ CT.define('commands/show/ospf', ['util/text', 'util/ip', 'model/ifname'], functi
     if (!view.info) return;
     var wanted = ctx.args.if;
     var lines = [];
-    view.info.ifaces.filter(function (i) { return !wanted || i.name === wanted; }).forEach(function (i) { lines = lines.concat(detail(ctx, i, view.info, view.now)); });
+    view.info.shown.filter(function (i) { return !wanted || i.name === wanted; }).forEach(function (i) { lines = lines.concat(detail(ctx, i, view.info, view.now)); });
     ctx.out.lines(lines);
   }
 
